@@ -18,11 +18,13 @@
 
   <div class="day-bar">
     <button class="nav-arrow" id="prevDayBtn" aria-label="Previous day">‹</button>
-    <div class="day-label">
+    <div class="day-label" id="dayLabelBtn" role="button" aria-label="Open calendar">
       <span id="dayLabel">Today</span>
       <span class="sub" id="daySub"></span>
     </div>
     <button class="nav-arrow" id="nextDayBtn" aria-label="Next day">›</button>
+    <button class="cal-btn" id="openCalendarBtn" aria-label="Open calendar">📅</button>
+    <button class="cal-btn" id="openSettingsBtn" aria-label="Settings">⚙️</button>
   </div>
 
   <div class="totals-card" id="totals"></div>
@@ -40,6 +42,7 @@
   </div>
   <div class="sheet-body">
     <input type="text" class="search-input" id="searchInput" placeholder="Search foods…" autocomplete="off">
+    <button class="scan-btn" id="scanBtn">📷 Scan a barcode</button>
     <div id="searchResults"></div>
     <button class="new-food-btn" id="newFoodBtn">+ Add a new food</button>
   </div>
@@ -132,8 +135,65 @@
   </div>
 </div>
 
+<!-- Calendar sheet -->
+<div class="sheet-backdrop" id="calendarBackdrop"></div>
+<div class="sheet" id="calendarSheet">
+  <div class="sheet-header">
+    <h2>Calendar</h2>
+    <button class="close-btn" id="calendarCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="cal-month-nav">
+      <button class="nav-arrow" id="calPrevMonthBtn" aria-label="Previous month">‹</button>
+      <div class="cal-month-label" id="calMonthLabel"></div>
+      <button class="nav-arrow" id="calNextMonthBtn" aria-label="Next month">›</button>
+    </div>
+    <div class="cal-weekday-row">
+      <div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">Tap a day to jump to its log. Shaded days have entries logged.</div>
+  </div>
+</div>
+
+<!-- Settings sheet -->
+<div class="sheet-backdrop" id="settingsBackdrop"></div>
+<div class="sheet" id="settingsSheet">
+  <div class="sheet-header">
+    <h2>Settings</h2>
+    <button class="close-btn" id="settingsCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label for="usdaKeyInput">USDA FoodData Central API key</label>
+      <input type="text" id="usdaKeyInput" autocomplete="off" placeholder="Already set up — override only if you want your own">
+    </div>
+    <div class="hint-text">
+      Search results pull from Open Food Facts (no key needed) and USDA FoodData
+      Central for branded and restaurant-style foods. A personal API key is already
+      built in, so this works without any setup. If you ever want to use a
+      different key, get one free (instant, no approval wait) at
+      <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov/api-key-signup</a>
+      and paste it here — it's stored only on this device.
+    </div>
+    <button class="primary-btn" id="saveUsdaKeyBtn">Save</button>
+  </div>
+</div>
+
+<!-- Barcode scanner overlay -->
+<div class="scanner-overlay" id="scannerOverlay">
+  <div class="scanner-header">
+    <div class="scanner-title" id="scannerTitle">Scan a barcode</div>
+    <button class="close-btn" id="scannerCloseBtn" aria-label="Close scanner">✕</button>
+  </div>
+  <div id="scannerReader"></div>
+  <div class="scanner-hint" id="scannerHint">Point your camera at a barcode</div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="js/db.js"></script>
 <script src="js/foods.js"></script>
+<script src="js/scanner.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

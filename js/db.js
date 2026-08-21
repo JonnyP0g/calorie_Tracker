@@ -121,6 +121,17 @@ const Store = {
       req.onerror = () => reject(req.error);
     });
   },
+
+  /** All log entries, unsorted. Used to build the calendar's per-day summary. */
+  async getAllLogEntries() {
+    const db = await this.db();
+    return new Promise((resolve, reject) => {
+      const store = tx(db, 'logEntries', 'readonly');
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  },
 };
 
 window.Store = Store;

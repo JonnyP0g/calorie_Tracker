@@ -9,21 +9,51 @@ after first load. No Mac, no Xcode, no App Store, no signing, no expiry.
 
 - **Daily log** grouped by meal (Breakfast / Lunch / Dinner / Snack), with running
   calorie + macro totals, and arrows to browse other days.
-- **Search** across the bundled AFCD database and any foods you've added yourself.
-- **Add your own foods** for anything AFCD doesn't have — stored locally in your
-  phone's browser storage (IndexedDB), separate from the AFCD reference data.
-- Works offline once installed (a service worker caches everything on first visit).
+- **Calendar view** — tap the 📅 icon or the date at the top to see a month grid.
+  Days you've logged are shaded with their calorie total shown; tap any day to jump
+  straight to it.
+- **Search across four sources at once:**
+  - **MINE** — foods you've added yourself, always searched first, works offline
+  - **AFCD** — the bundled 1,588 raw-ingredient reference database
+  - **OFF** (Open Food Facts) — free, no key, strong on branded/packaged products
+    including most Woolworths/Coles items, since it's built from real shoppers
+    scanning real barcodes
+  - **USDA / USDA · typical** — USDA FoodData Central's Branded and Survey (FNDDS)
+    datasets. FNDDS is the "typical value" dataset: this is where generic composite
+    dishes live (e.g. "a typical meat pie is X kcal") without needing an exact
+    brand match.
 
-## Not included yet (Phase 2)
+  Local results (MINE + AFCD) show instantly; OFF and USDA are fetched in the
+  background and appended once they arrive, tagged so you know where each result
+  came from. Tapping any online result automatically saves a local copy so it's
+  instant and offline next time you search for it.
+- **Barcode scanning** — tap "Scan a barcode" in the add-food search sheet, point
+  your camera at a product. Checks your own saved foods first, then Open Food
+  Facts. Not found → drops you into manual entry with the barcode pre-filled.
+- **Add your own foods** for anything not found anywhere — stored locally in your
+  phone's browser storage (IndexedDB).
+- Works offline once installed for everything except brand-new searches against
+  OFF/USDA (those need internet; anything you've searched or logged before doesn't).
 
-Barcode scanning was left out of this first build so the core logging could be
-tested first. Adding it later means:
-- `getUserMedia` + a JS barcode-reading library (e.g. `html5-qrcode`) for the camera
-- Open Food Facts API (free, no key) to look up a scanned barcode
-- Cache the result into the `customFoods` store with the barcode attached
+## USDA API key
 
-Nothing in the current structure needs to change to add this — `customFoods` already
-has a `barcode` field and `findByBarcode()` waiting to be wired to a scan button.
+A personal USDA FoodData Central API key is already built into the app, so search
+works fully out of the box — no setup needed. If you ever want to swap in a
+different key, tap the ⚙️ icon in the app, paste a new one (get a free one at
+[fdc.nal.usda.gov/api-key-signup](https://fdc.nal.usda.gov/api-key-signup)), and
+it's stored only in your phone's local browser storage.
+
+## Requirements for barcode scanning
+
+- Camera permission — your browser will prompt for this the first time you tap
+  "Scan a barcode". Must be allowed for scanning to work.
+- Internet connection for the first scan of an unfamiliar product (to reach Open
+  Food Facts) and to load the scanner library itself. Products you've scanned
+  before work offline from then on.
+- AFCD only has generic foods, not specific ad-hoc grocery items — Open Food Facts
+  fills that gap for anything with a barcode. Very obscure or Australian-only
+  regional products may occasionally not be in Open Food Facts either; those fall
+  back to manual entry same as before.
 
 ## Step 1 — Host it somewhere
 

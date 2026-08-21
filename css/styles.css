@@ -63,6 +63,19 @@ html, body {
 }
 .day-bar button.nav-arrow:active { background: var(--ochre-soft); }
 
+.day-bar .day-label { cursor: pointer; }
+
+.cal-btn {
+  background: none;
+  border: none;
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 8px 6px 8px 12px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.cal-btn:active { background: var(--ochre-soft); }
+
 .day-label {
   font-weight: 700;
   font-size: 1.05rem;
@@ -313,6 +326,20 @@ html, body {
   white-space: nowrap;
 }
 
+.result-row .source-tag {
+  font-size: 0.62rem;
+  padding: 2px 7px;
+  border-radius: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.source-tag.source-MINE { background: var(--ochre-soft); color: var(--ochre); }
+.source-tag.source-AFCD { background: #E4E9E2; color: var(--ink-soft); }
+.source-tag.source-OFF { background: #DCE9E3; color: var(--forest); }
+.source-tag.source-USDAtypical,
+.source-tag.source-USDA { background: #E6DFF0; color: #5B3E8A; }
+
 .new-food-btn {
   width: 100%;
   padding: 13px;
@@ -324,6 +351,61 @@ html, body {
   font-size: 0.88rem;
   cursor: pointer;
   margin-top: 12px;
+}
+
+.scan-btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--ochre);
+  color: white;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+.scan-btn:active { background: #a86f1e; }
+
+/* ---------- Barcode scanner overlay ---------- */
+
+.scanner-overlay {
+  position: fixed;
+  inset: 0;
+  background: #0B0F0D;
+  z-index: 60;
+  display: none;
+  flex-direction: column;
+}
+.scanner-overlay.open { display: flex; }
+
+.scanner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(16px, env(safe-area-inset-top)) 16px 12px;
+  color: var(--paper);
+}
+.scanner-header .close-btn { color: var(--paper); }
+.scanner-title { font-weight: 700; font-size: 1rem; }
+
+#scannerReader {
+  flex: 1;
+  width: 100%;
+  overflow: hidden;
+}
+#scannerReader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+
+.scanner-hint {
+  color: var(--paper);
+  text-align: center;
+  font-size: 0.85rem;
+  padding: 14px 20px max(20px, env(safe-area-inset-bottom));
+  opacity: 0.85;
 }
 
 /* ---------- Forms ---------- */
@@ -415,6 +497,75 @@ html, body {
   font-size: 0.75rem;
   color: var(--ink-soft);
   margin: -6px 0 14px;
+}
+
+/* ---------- Calendar ---------- */
+
+.cal-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.cal-month-label {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.cal-weekday-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-bottom: 4px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.cal-day {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.82rem;
+  border: 1px solid transparent;
+  position: relative;
+}
+.cal-day.empty { cursor: default; }
+.cal-day.has-entries {
+  background: var(--ochre-soft);
+  font-weight: 700;
+}
+.cal-day.is-today {
+  border-color: var(--forest);
+}
+.cal-day.is-selected {
+  background: var(--forest);
+  color: white;
+}
+.cal-day .cal-day-num { line-height: 1.1; }
+.cal-day .cal-day-kcal {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.55rem;
+  opacity: 0.75;
+  margin-top: 1px;
+}
+
+.cal-legend {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  text-align: center;
+  padding-top: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -148,7 +148,7 @@ function openSearchSheet(mealType) {
   state.activeMealForSearch = mealType;
   searchMealTitle.textContent = `Add to ${mealType}`;
   searchInput.value = '';
-  searchResults.innerHTML = '<div class="search-hint">Search the Australian Food Composition Database, or your own foods.</div>';
+  searchResults.innerHTML = '<div class="search-hint">Search the AFCD database, your own foods, or online sources for branded and restaurant items.</div>';
   openSheet(searchSheet, searchBackdrop);
   setTimeout(() => searchInput.focus(), 150);
 }
@@ -157,17 +157,22 @@ searchInput.addEventListener('input', () => {
   clearTimeout(searchDebounce);
   const q = searchInput.value;
   if (q.trim().length < 2) {
-    searchResults.innerHTML = '<div class="search-hint">Search the Australian Food Composition Database, or your own foods.</div>';
+    searchResults.innerHTML = '<div class="search-hint">Search the AFCD database, your own foods, or online sources for branded and restaurant items.</div>';
     return;
   }
   searchDebounce = setTimeout(async () => {
-    const results = await Foods.search(q);
-    renderSearchResults(results, q);
-  }, 200);
+    // Local results (custom + AFCD) are instant — show them right away.
+    const local = await Foods.searchLocal(q);
+    renderSearchResults(local, q, { loadingExternal: true });
+
+    // Online sources (Open Food Facts + USDA) take longer — append once ready.
+    const external = await Foods.searchExternal(q);
+    renderSearchResults([...local, ...external], q, { loadingExternal: false });
+  }, 250);
 });
 
-function renderSearchResults(results, query) {
-  if (!results.length) {
+function renderSearchResults(results, query, { loadingExternal } = {}) {
+  if (!results.length && !loadingExternal) {
     searchResults.innerHTML = `<div class="search-hint">No matches for "${escapeHtml(query)}". Add it as a new food instead.</div>`;
     return;
   }
@@ -180,20 +185,65 @@ function renderSearchResults(results, query) {
         <div class="rname">${escapeHtml(food.name)}</div>
         <div class="rmeta">${round(food.calories)} kcal · P${round(food.proteinG)} F${round(food.fatG)} C${round(food.carbsG)} /100g</div>
       </div>
-      ${food.isCustom ? '<div class="custom-tag">MINE</div>' : ''}
+      <div class="source-tag source-${(food.source || '').replace(/[^A-Za-z]/g, '')}">${food.source || ''}</div>
     `;
-    row.addEventListener('click', () => {
-      closeSheet(searchSheet, searchBackdrop);
-      openLogSheet(food);
-    });
+    row.addEventListener('click', () => selectSearchResult(food));
     searchResults.appendChild(row);
   }
+  if (loadingExternal) {
+    const loadingRow = document.createElement('div');
+    loadingRow.className = 'search-hint';
+    loadingRow.textContent = 'Checking Open Food Facts and USDA for more results…';
+    searchResults.appendChild(loadingRow);
+  }
+}
+
+/** Local (custom/AFCD) results log directly. External results (OFF/USDA) get
+ * saved into customFoods first so they're cached offline for next time,
+ * matching the barcode-scan flow. */
+async function selectSearchResult(food) {
+  closeSheet(searchSheet, searchBackdrop);
+
+  if (food.isCustom || food.source === 'AFCD') {
+    openLogSheet(food);
+    return;
+  }
+
+  const id = await Store.addCustomFood({
+    name: food.name,
+    calories: food.calories,
+    proteinG: food.proteinG,
+    fatG: food.fatG,
+    satFatG: food.satFatG,
+    carbsG: food.carbsG,
+    sugarsG: food.sugarsG,
+    fibreG: food.fibreG,
+    sodiumMg: food.sodiumMg,
+    barcode: food.barcode || null,
+  });
+  openLogSheet({ ...food, id, isCustom: true });
 }
 
 $('#newFoodBtn').addEventListener('click', () => {
   closeSheet(searchSheet, searchBackdrop);
   openAddFoodSheet();
 });
+
+$('#scanBtn').addEventListener('click', () => {
+  closeSheet(searchSheet, searchBackdrop);
+  Scanner.open(handleScannedBarcode);
+});
+
+$('#scannerCloseBtn').addEventListener('click', () => Scanner.close());
+
+async function handleScannedBarcode(barcode) {
+  const food = await Scanner.lookup(barcode);
+  if (food) {
+    openLogSheet(food);
+  } else {
+    openAddFoodSheet(barcode);
+  }
+}
 
 $('#searchCloseBtn').addEventListener('click', () => closeSheet(searchSheet, searchBackdrop));
 searchBackdrop.addEventListener('click', () => closeSheet(searchSheet, searchBackdrop));
@@ -277,8 +327,11 @@ const addFoodSheet = $('#addFoodSheet');
 const addFoodBackdrop = $('#addFoodBackdrop');
 const addFoodForm = $('#addFoodForm');
 
-function openAddFoodSheet() {
+function openAddFoodSheet(prefillBarcode) {
   addFoodForm.reset();
+  if (prefillBarcode) {
+    addFoodForm.querySelector('#f_barcode').value = prefillBarcode;
+  }
   openSheet(addFoodSheet, addFoodBackdrop);
 }
 
@@ -323,10 +376,112 @@ function closeSheet(sheetEl, backdropEl) {
   setTimeout(() => backdropEl.classList.remove('open'), 200);
 }
 
+/* ---------------- Calendar sheet ---------------- */
+
+const calendarSheet = $('#calendarSheet');
+const calendarBackdrop = $('#calendarBackdrop');
+const calGrid = $('#calGrid');
+const calMonthLabel = $('#calMonthLabel');
+
+// The month currently shown in the calendar grid, independent of state.selectedDay
+// until the user taps a day.
+let calViewMonth = new Date(state.selectedDay.getFullYear(), state.selectedDay.getMonth(), 1);
+
+async function openCalendarSheet() {
+  calViewMonth = new Date(state.selectedDay.getFullYear(), state.selectedDay.getMonth(), 1);
+  await renderCalendar();
+  openSheet(calendarSheet, calendarBackdrop);
+}
+
+async function renderCalendar() {
+  const year = calViewMonth.getFullYear();
+  const month = calViewMonth.getMonth();
+
+  calMonthLabel.textContent = calViewMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+  // Build a day -> total kcal map for every entry, filtered down to this month.
+  const allEntries = await Store.getAllLogEntries();
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const totalsByDay = {};
+  for (const e of allEntries) {
+    if (!e.dayKey || !e.dayKey.startsWith(monthPrefix)) continue;
+    const factor = e.gramsConsumed / 100;
+    totalsByDay[e.dayKey] = (totalsByDay[e.dayKey] || 0) + e.calories * factor;
+  }
+
+  const firstOfMonth = new Date(year, month, 1);
+  const startWeekday = firstOfMonth.getDay(); // 0 = Sunday
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  calGrid.innerHTML = '';
+
+  for (let i = 0; i < startWeekday; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'cal-day empty';
+    calGrid.appendChild(empty);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const thisDate = new Date(year, month, d);
+    const key = dayKey(thisDate);
+    const kcal = totalsByDay[key];
+
+    const cell = document.createElement('div');
+    cell.className = 'cal-day';
+    if (kcal !== undefined) cell.classList.add('has-entries');
+    if (isToday(thisDate)) cell.classList.add('is-today');
+    if (dayKey(thisDate) === dayKey(state.selectedDay)) cell.classList.add('is-selected');
+
+    cell.innerHTML = `
+      <div class="cal-day-num">${d}</div>
+      ${kcal !== undefined ? `<div class="cal-day-kcal">${round(kcal)}</div>` : ''}
+    `;
+
+    cell.addEventListener('click', () => {
+      state.selectedDay = thisDate;
+      renderDayBar();
+      loadEntries();
+      closeSheet(calendarSheet, calendarBackdrop);
+    });
+
+    calGrid.appendChild(cell);
+  }
+}
+
+$('#calPrevMonthBtn').addEventListener('click', () => {
+  calViewMonth = new Date(calViewMonth.getFullYear(), calViewMonth.getMonth() - 1, 1);
+  renderCalendar();
+});
+$('#calNextMonthBtn').addEventListener('click', () => {
+  calViewMonth = new Date(calViewMonth.getFullYear(), calViewMonth.getMonth() + 1, 1);
+  renderCalendar();
+});
+$('#calendarCloseBtn').addEventListener('click', () => closeSheet(calendarSheet, calendarBackdrop));
+calendarBackdrop.addEventListener('click', () => closeSheet(calendarSheet, calendarBackdrop));
+
+/* ---------------- Settings sheet ---------------- */
+
+const settingsSheet = $('#settingsSheet');
+const settingsBackdrop = $('#settingsBackdrop');
+const usdaKeyInput = $('#usdaKeyInput');
+
+$('#openSettingsBtn').addEventListener('click', () => {
+  usdaKeyInput.value = Foods.hasCustomUsdaKey() ? Foods.getUsdaApiKey() : '';
+  openSheet(settingsSheet, settingsBackdrop);
+});
+$('#settingsCloseBtn').addEventListener('click', () => closeSheet(settingsSheet, settingsBackdrop));
+settingsBackdrop.addEventListener('click', () => closeSheet(settingsSheet, settingsBackdrop));
+$('#saveUsdaKeyBtn').addEventListener('click', () => {
+  Foods.setUsdaApiKey(usdaKeyInput.value);
+  closeSheet(settingsSheet, settingsBackdrop);
+});
+
 /* ---------------- Nav ---------------- */
 
 $('#prevDayBtn').addEventListener('click', () => changeDay(-1));
 $('#nextDayBtn').addEventListener('click', () => changeDay(1));
+$('#openCalendarBtn').addEventListener('click', openCalendarSheet);
+$('#dayLabelBtn').addEventListener('click', openCalendarSheet);
 
 /* ---------------- Init ---------------- */
 
