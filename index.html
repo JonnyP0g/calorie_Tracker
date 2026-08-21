@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Calorie Tracker</title>
+<meta name="theme-color" content="#1F4D3E">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Calories">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div id="app">
+
+  <div class="day-bar">
+    <button class="nav-arrow" id="prevDayBtn" aria-label="Previous day">‹</button>
+    <div class="day-label">
+      <span id="dayLabel">Today</span>
+      <span class="sub" id="daySub"></span>
+    </div>
+    <button class="nav-arrow" id="nextDayBtn" aria-label="Next day">›</button>
+  </div>
+
+  <div class="totals-card" id="totals"></div>
+
+  <div class="meals" id="meals"></div>
+
+</div>
+
+<!-- Search sheet -->
+<div class="sheet-backdrop" id="searchBackdrop"></div>
+<div class="sheet" id="searchSheet">
+  <div class="sheet-header">
+    <h2 id="searchMealTitle">Add food</h2>
+    <button class="close-btn" id="searchCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body">
+    <input type="text" class="search-input" id="searchInput" placeholder="Search foods…" autocomplete="off">
+    <div id="searchResults"></div>
+    <button class="new-food-btn" id="newFoodBtn">+ Add a new food</button>
+  </div>
+</div>
+
+<!-- Log quantity sheet -->
+<div class="sheet-backdrop" id="logBackdrop"></div>
+<div class="sheet" id="logSheet">
+  <div class="sheet-header">
+    <h2 id="logFoodTitle">Food</h2>
+    <button class="close-btn" id="logCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label for="gramsInput">Grams</label>
+      <input type="number" inputmode="decimal" id="gramsInput" value="100">
+    </div>
+    <div class="chip-row" id="gramChips">
+      <div class="chip" data-grams="50">50g</div>
+      <div class="chip" data-grams="100">100g</div>
+      <div class="chip" data-grams="150">150g</div>
+      <div class="chip" data-grams="200">200g</div>
+      <div class="chip" data-grams="250">250g</div>
+    </div>
+    <div class="preview-card" id="logPreview"></div>
+    <button class="primary-btn" id="confirmLogBtn">Add to log</button>
+  </div>
+</div>
+
+<!-- Add custom food sheet -->
+<div class="sheet-backdrop" id="addFoodBackdrop"></div>
+<div class="sheet" id="addFoodSheet">
+  <div class="sheet-header">
+    <h2>New food</h2>
+    <button class="close-btn" id="addFoodCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body">
+    <form id="addFoodForm">
+      <div class="field">
+        <label for="f_name">Food name</label>
+        <input type="text" id="f_name" name="name" required autocomplete="off">
+      </div>
+      <div class="hint-text">All values per 100g</div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f_calories">Calories (kcal)</label>
+          <input type="number" inputmode="decimal" id="f_calories" name="calories" required>
+        </div>
+        <div class="field">
+          <label for="f_protein">Protein (g)</label>
+          <input type="number" inputmode="decimal" id="f_protein" name="protein" required>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f_fat">Fat (g)</label>
+          <input type="number" inputmode="decimal" id="f_fat" name="fat" required>
+        </div>
+        <div class="field">
+          <label for="f_satfat">Sat. fat (g)</label>
+          <input type="number" inputmode="decimal" id="f_satfat" name="satfat">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f_carbs">Carbs (g)</label>
+          <input type="number" inputmode="decimal" id="f_carbs" name="carbs" required>
+        </div>
+        <div class="field">
+          <label for="f_sugars">Sugars (g)</label>
+          <input type="number" inputmode="decimal" id="f_sugars" name="sugars">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f_fibre">Fibre (g)</label>
+          <input type="number" inputmode="decimal" id="f_fibre" name="fibre">
+        </div>
+        <div class="field">
+          <label for="f_sodium">Sodium (mg)</label>
+          <input type="number" inputmode="decimal" id="f_sodium" name="sodium">
+        </div>
+      </div>
+      <div class="field">
+        <label for="f_barcode">Barcode (optional)</label>
+        <input type="text" inputmode="numeric" id="f_barcode" name="barcode" autocomplete="off">
+      </div>
+      <button type="submit" class="primary-btn">Save food</button>
+    </form>
+  </div>
+</div>
+
+<script src="js/db.js"></script>
+<script src="js/foods.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
