@@ -1,9 +1,7 @@
 # Calorie Tracker (PWA)
 
-Personal calorie tracker backed by the Australian Food Composition Database (AFCD)
-— 1,588 foods with calories, protein, fat, carbs, sugars, fibre, and sodium per 100g.
-Runs entirely in the browser, installs to your iPhone home screen, works fully offline
-after first load. No Mac, no Xcode, no App Store, no signing, no expiry.
+Personal calorie tracker. Runs entirely in the browser, installs to your iPhone
+home screen, no Mac, no Xcode, no App Store, no signing, no expiry.
 
 ## What's included
 
@@ -11,34 +9,34 @@ after first load. No Mac, no Xcode, no App Store, no signing, no expiry.
   calorie + macro totals, and arrows to browse other days.
 - **Calendar view** — tap the 📅 icon or the date at the top to see a month grid.
   Days you've logged are colour-ringed by how close you landed to your calorie
-  goal (green = within 100 kcal, blue = well under, orange = over), with the
-  day's total shown underneath the date. Tap any day to jump straight to it.
+  goal (green = within 100 kcal, blue = well under, red = over), with the day's
+  total shown underneath the date. Tap any day to jump straight to it.
 - **Daily goals** — set targets for calories, protein, fat, and carbs in ⚙️
-  Settings. The daily totals card shows progress against each goal, and the
-  calendar colour-codes every day once a calorie goal is set. Any goal field can
-  be left blank to skip tracking that one.
-- **Search across four sources at once:**
-  - **MINE** — foods you've added yourself, always searched first, works offline
-  - **AFCD** — the bundled 1,588 raw-ingredient reference database
-  - **OFF** (Open Food Facts) — free, no key, strong on branded/packaged products
+  Settings. The daily totals card shows progress against each goal (as coloured
+  circles for protein/fat/carbs), and the calendar colour-codes every day once a
+  calorie goal is set. Any goal field can be left blank to skip tracking that one.
+- **Search across three sources at once:**
+  - **MINE** — foods you've added yourself or picked from a search before,
+    always searched first, works fully offline
+  - **Open Food Facts** — free, no key, strong on branded/packaged products
     including most Woolworths/Coles items, since it's built from real shoppers
     scanning real barcodes
-  - **USDA / USDA · typical** — USDA FoodData Central's Branded and Survey (FNDDS)
-    datasets. FNDDS is the "typical value" dataset: this is where generic composite
-    dishes live (e.g. "a typical meat pie is X kcal") without needing an exact
-    brand match.
+  - **USDA FoodData Central** — free, personal API key built in. Pulls from all
+    four of its datasets at once: Branded (packaged products), Survey/FNDDS
+    (generic composite dishes — this is where "a typical meat pie is X kcal"
+    comes from without needing an exact brand match), and SR Legacy + Foundation
+    Foods (raw/generic ingredients — chicken breast, broccoli, rice, etc.)
 
-  Local results (MINE + AFCD) show instantly; OFF and USDA are fetched in the
-  background and appended once they arrive, grouped under clear section
-  headers (Your foods / Reference database / Open Food Facts / USDA) rather
-  than mixed into one list, and sorted so the closest name matches float to
-  the top. Tapping any online result automatically saves a local copy so it's
-  instant and offline next time you search for it.
+  Local results (your own foods) show instantly; Open Food Facts and USDA are
+  fetched in the background and appended once they arrive, grouped under clear
+  section headers rather than mixed into one list, and sorted so the closest
+  name matches float to the top. Tapping any online result automatically saves
+  a local copy so it's instant and offline next time you search for it.
 - **Typical serving sizes** — foods from Open Food Facts and USDA often come
-  with a real-world serving size (e.g. "1 pie = 175g"), which is used as the
-  default quantity when you log them instead of always starting at 100g. You
-  can also set one yourself when adding a custom food. The matching chip is
-  highlighted "typical" in the quantity screen.
+  with a real-world serving size (e.g. "1 pie = 175g"), used as the default
+  quantity when you log them instead of always starting at 100g. You can also
+  set one yourself when adding a custom food. The matching chip is highlighted
+  "typical" in the quantity screen.
 - **Barcode scanning** — tap "Scan a barcode" in the add-food search sheet, point
   your camera at a product from about 15cm away with decent lighting. The scan box
   is wide and short to match 1D barcodes (EAN/UPC), and uses your phone's native
@@ -47,8 +45,15 @@ after first load. No Mac, no Xcode, no App Store, no signing, no expiry.
   with the barcode pre-filled.
 - **Add your own foods** for anything not found anywhere — stored locally in your
   phone's browser storage (IndexedDB).
-- Works offline once installed for everything except brand-new searches against
-  OFF/USDA (those need internet; anything you've searched or logged before doesn't).
+
+## A note on offline use
+
+Every new search needs an internet connection now (previously the app had a
+bundled offline reference database — that's been removed in favour of much
+broader live search coverage from Open Food Facts and USDA). Anything you've
+searched, logged, or scanned before is cached locally and works fully offline
+from then on — it's only a brand-new search for something you've never looked
+up before that needs signal.
 
 ## USDA API key
 
@@ -62,13 +67,9 @@ it's stored only in your phone's local browser storage.
 
 - Camera permission — your browser will prompt for this the first time you tap
   "Scan a barcode". Must be allowed for scanning to work.
-- Internet connection for the first scan of an unfamiliar product (to reach Open
-  Food Facts) and to load the scanner library itself. Products you've scanned
-  before work offline from then on.
-- AFCD only has generic foods, not specific ad-hoc grocery items — Open Food Facts
-  fills that gap for anything with a barcode. Very obscure or Australian-only
-  regional products may occasionally not be in Open Food Facts either; those fall
-  back to manual entry same as before.
+- Internet connection to look up an unfamiliar barcode (checks your own saved
+  foods first, then Open Food Facts). Products you've scanned before work
+  offline from then on.
 
 ## Step 1 — Host it somewhere
 
@@ -78,7 +79,7 @@ file directly from your PC won't work for "Add to Home Screen"). Easiest free op
 **GitHub Pages**
 1. Create a free GitHub account if you don't have one.
 2. Create a new repository, upload every file in this folder (keep the same structure
-   — `index.html` at the root, `css/`, `js/`, `data/`, `icons/` as subfolders).
+   — `index.html` at the root, `css/`, `js/`, `icons/` as subfolders).
 3. In the repo, go to Settings → Pages → set Source to your main branch, root folder.
 4. GitHub gives you a URL like `https://yourname.github.io/calorie-tracker/` —
    that's the address you'll open on your phone.
@@ -99,27 +100,22 @@ Safari address bar, no browser chrome — behaves like any other installed app.
 
 ## Updating it later
 
-If you make changes to the code, push them to the same GitHub repo (GitHub Pages
-updates automatically), then just reopen the app on your phone — the service worker
-checks for updates each time it's opened.
+Push changed files to the same GitHub repo (GitHub Pages updates automatically),
+then reopen the app. The service worker is network-first for the app's own code,
+so a normal reload should pick up changes. If it ever seems stuck on an old
+version: DevTools → Application → Service Workers → Unregister, then Application
+→ Storage → Clear site data, then reload.
 
 ## Project structure
 
 ```
 index.html              - app shell, all screens/modals live in one page
 manifest.json            - PWA metadata (name, icons, theme colour)
-service-worker.js        - offline caching
+service-worker.js        - offline caching (network-first for app code)
 css/styles.css           - all styling
 js/db.js                 - IndexedDB layer (custom foods + log entries)
-js/foods.js               - search logic combining AFCD JSON + custom foods
+js/foods.js               - search logic: custom foods + Open Food Facts + USDA
+js/scanner.js             - barcode scanning + lookup
 js/app.js                - UI state, rendering, event handling
-data/foods.json           - the 1,588-food AFCD reference database
 icons/                    - app icons for the home screen
 ```
-
-## Known limitation to flag
-
-AFCD only has generic foods (e.g. "Chicken breast, grilled"), not branded/packaged
-products (e.g. "Woolworths Free Range Chicken Breast Fillets"). For packaged food,
-check the nutrition panel and add it as a custom food — this is exactly what Phase 2's
-barcode scanning will automate.

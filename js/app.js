@@ -161,7 +161,7 @@ function openSearchSheet(mealType) {
   state.activeMealForSearch = mealType;
   searchMealTitle.textContent = `Add to ${mealType}`;
   searchInput.value = '';
-  searchResults.innerHTML = '<div class="search-hint">Search the AFCD database, your own foods, or online sources for branded and restaurant items.</div>';
+  searchResults.innerHTML = '<div class="search-hint">Search your own foods or online sources — Open Food Facts and USDA — for anything from raw ingredients to branded and restaurant items.</div>';
   openSheet(searchSheet, searchBackdrop);
   setTimeout(() => searchInput.focus(), 150);
 }
@@ -170,11 +170,11 @@ searchInput.addEventListener('input', () => {
   clearTimeout(searchDebounce);
   const q = searchInput.value;
   if (q.trim().length < 2) {
-    searchResults.innerHTML = '<div class="search-hint">Search the AFCD database, your own foods, or online sources for branded and restaurant items.</div>';
+    searchResults.innerHTML = '<div class="search-hint">Search your own foods or online sources — Open Food Facts and USDA — for anything from raw ingredients to branded and restaurant items.</div>';
     return;
   }
   searchDebounce = setTimeout(async () => {
-    // Local results (custom + AFCD) are instant — show them right away.
+    // Local results (your own custom foods) are instant — show them right away.
     const local = await Foods.searchLocal(q);
     renderSearchGroups(local, {}, q, true);
 
@@ -187,7 +187,6 @@ searchInput.addEventListener('input', () => {
 function renderSearchGroups(local, external, query, loadingExternal) {
   const groups = [
     { label: 'Your foods', items: local.custom || [] },
-    { label: 'Reference database (AFCD)', items: local.afcd || [] },
     { label: 'Open Food Facts', items: external.off || [] },
     { label: 'USDA', items: external.usda || [] },
   ].filter((g) => g.items.length);
@@ -227,13 +226,13 @@ function renderSearchGroups(local, external, query, loadingExternal) {
   }
 }
 
-/** Local (custom/AFCD) results log directly. External results (OFF/USDA) get
+/** Local (custom) results log directly. External results (OFF/USDA) get
  * saved into customFoods first so they're cached offline for next time,
  * matching the barcode-scan flow. */
 async function selectSearchResult(food) {
   closeSheet(searchSheet, searchBackdrop);
 
-  if (food.isCustom || food.source === 'AFCD') {
+  if (food.isCustom) {
     openLogSheet(food);
     return;
   }
@@ -590,7 +589,6 @@ $('#dayLabelBtn').addEventListener('click', openCalendarSheet);
 async function init() {
   renderDayBar();
   await loadEntries();
-  Foods.loadAfcd(); // warm the cache in the background
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('service-worker.js').catch(() => {});

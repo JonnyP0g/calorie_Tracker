@@ -1,18 +1,13 @@
 /**
- * Loads and searches the AFCD reference database (bundled JSON, read-only,
- * kept in memory) combined with the user's custom foods (IndexedDB).
- */
-
-/**
- * Loads and searches the AFCD reference database (bundled JSON, read-only,
- * kept in memory) combined with:
- *  - the user's custom foods (IndexedDB)
- *  - Open Food Facts (free, no key) — strong for branded/packaged AU products
- *  - USDA FoodData Central (free, needs a personal API key) — Branded +
- *    Survey (FNDDS) data, which is where generic composite dishes like
- *    "meat pie" or "chicken schnitzel" live with typical nutrient values
+ * Searches the user's own custom foods (IndexedDB, instant, offline) combined
+ * with two online sources:
+ *  - Open Food Facts (free, no key) — branded/packaged products, strong on AU brands
+ *  - USDA FoodData Central (free, needs a personal API key) — Branded, Survey
+ *    (FNDDS, generic composite dishes), SR Legacy and Foundation Foods (raw/
+ *    generic ingredients — this is what covers the AFCD-style "raw chicken
+ *    breast" type of search now that AFCD itself has been removed)
  *
- * External results are normalized into the same Food shape as AFCD/custom
+ * External results are normalized into the same Food shape as custom foods
  * so the rest of the app doesn't need to know where a result came from.
  */
 
@@ -20,15 +15,6 @@ const USDA_KEY_STORAGE = 'usdaApiKey';
 const USDA_DEFAULT_KEY = 'fJ2WelEHa7i7dHbqGkaSkrba9y2SfUglI2QYUtLk';
 
 const Foods = {
-  _afcd: null,
-
-  async loadAfcd() {
-    if (this._afcd) return this._afcd;
-    const res = await fetch('data/foods.json');
-    this._afcd = await res.json();
-    return this._afcd;
-  },
-
   getUsdaApiKey() {
     return localStorage.getItem(USDA_KEY_STORAGE) || USDA_DEFAULT_KEY;
   },
@@ -43,24 +29,6 @@ const Foods = {
 
   hasCustomUsdaKey() {
     return !!localStorage.getItem(USDA_KEY_STORAGE);
-  },
-
-  /** Normalizes a raw AFCD row into the shape the UI expects. */
-  _fromAfcd(row) {
-    return {
-      id: row.food_id,
-      name: row.name,
-      calories: row.calories,
-      proteinG: row.protein_g,
-      fatG: row.fat_g,
-      satFatG: row.sat_fat_g,
-      carbsG: row.carbs_g,
-      sugarsG: row.sugars_g,
-      fibreG: row.fibre_g,
-      sodiumMg: row.sodium_mg,
-      isCustom: false,
-      source: 'AFCD',
-    };
   },
 
   _fromCustom(row) {
@@ -171,8 +139,14 @@ const Foods = {
       sodiumMg: this._usdaNutrient(n, 1093),
       isCustom: false,
       defaultServingG,
-      source: food.dataType === 'Branded' ? 'USDA' : 'USDA · typical',
+      source: this._usdaSourceLabel(food.dataType),
     };
+  },
+
+  _usdaSourceLabel(dataType) {
+    if (dataType === 'Branded') return 'USDA';
+    if (dataType === 'Survey (FNDDS)') return 'USDA · typical';
+    return 'USDA · raw'; // SR Legacy, Foundation
   },
 
   async _searchOpenFoodFacts(query) {
@@ -191,7 +165,8 @@ const Foods = {
   async _searchUsda(query) {
     try {
       const key = this.getUsdaApiKey();
-      const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${key}&query=${encodeURIComponent(query)}&dataType=Branded,Survey%20(FNDDS)&pageSize=15`;
+      const dataTypes = encodeURIComponent('Branded,Survey (FNDDS),SR Legacy,Foundation');
+      const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${key}&query=${encodeURIComponent(query)}&dataType=${dataTypes}&pageSize=20`;
       const res = await fetch(url);
       if (!res.ok) return []; // e.g. rate limit hit
       const data = await res.json();
@@ -233,28 +208,21 @@ const Foods = {
   },
 
   /**
-   * Local results (custom + AFCD) return instantly, grouped separately so
-   * the UI can render them under clear section headers rather than an
-   * interleaved list.
+   * Local results (your own custom foods) return instantly and work
+   * offline. Everything else comes from the online sources below.
    */
   async searchLocal(query) {
     const q = query.trim().toLowerCase();
-    if (q.length < 2) return { custom: [], afcd: [] };
+    if (q.length < 2) return { custom: [] };
     const words = q.split(/\s+/).filter(Boolean);
 
-    const [afcd, customs] = await Promise.all([this.loadAfcd(), Store.allCustomFoods()]);
-
+    const customs = await Store.allCustomFoods();
     const customMatches = this._sortByRelevance(
       customs.filter((f) => this._matches(f.name, words)).map((f) => this._fromCustom(f)),
       q
     );
 
-    const afcdMatches = this._sortByRelevance(
-      afcd.filter((f) => this._matches(f.name, words)).map((f) => this._fromAfcd(f)),
-      q
-    ).slice(0, 50);
-
-    return { custom: customMatches, afcd: afcdMatches };
+    return { custom: customMatches };
   },
 
   /** External results (OFF + USDA), grouped separately, fetched in parallel. */

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calorie-tracker-v8';
+const CACHE_NAME = 'calorie-tracker-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,6 @@ const ASSETS = [
   './js/foods.js',
   './js/scanner.js',
   './js/app.js',
-  './data/foods.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];

@@ -356,9 +356,9 @@ html, body {
   letter-spacing: 0.02em;
 }
 .source-tag.source-MINE { background: var(--ochre-soft); color: var(--ochre); }
-.source-tag.source-AFCD { background: #E4E9E2; color: var(--ink-soft); }
 .source-tag.source-OFF { background: #DCE9E3; color: var(--forest); }
 .source-tag.source-USDAtypical,
+.source-tag.source-USDAraw,
 .source-tag.source-USDA { background: #E6DFF0; color: #5B3E8A; }
 
 .new-food-btn {

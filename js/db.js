@@ -1,11 +1,8 @@
 /**
  * Local storage layer. Two IndexedDB object stores:
- *  - customFoods: anything the user adds themselves
+ *  - customFoods: anything the user adds themselves, plus anything picked
+ *    from an online search result (cached here so it's instant next time)
  *  - logEntries: each logged instance of eating something, on a given day/meal
- *
- * The AFCD reference list (1,588 foods) is NOT stored here — it's loaded
- * once from data/foods.json and kept in memory, since it's read-only and
- * small enough to filter directly in JS.
  */
 
 const DB_NAME = 'calorie-tracker';
