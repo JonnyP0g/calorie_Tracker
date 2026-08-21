@@ -10,7 +10,10 @@
   --ochre: #C98A2C;
   --ochre-soft: #F0DDB8;
   --line: #DDE2DA;
-  --danger: #A4432E;
+  --danger: #C62828;
+  --protein-color: #4C7EA8;
+  --fat-color: #C98A2C;
+  --carb-color: #5FAE7A;
   --radius: 14px;
   --radius-sm: 9px;
   font-size: 16px;
@@ -116,26 +119,34 @@ html, body {
 
 .macro-row {
   display: flex;
-  gap: 10px;
+  gap: 14px;
+  justify-content: center;
 }
-.macro-pill {
-  flex: 1;
-  background: rgba(255,255,255,0.08);
-  border-radius: var(--radius-sm);
-  padding: 8px 4px;
+.macro-circle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
   text-align: center;
 }
-.macro-pill .val {
+.macro-circle.protein { background: color-mix(in srgb, var(--protein-color) 35%, transparent); border: 2px solid var(--protein-color); }
+.macro-circle.fat { background: color-mix(in srgb, var(--fat-color) 35%, transparent); border: 2px solid var(--fat-color); }
+.macro-circle.carbs { background: color-mix(in srgb, var(--carb-color) 35%, transparent); border: 2px solid var(--carb-color); }
+.macro-circle .val {
   font-family: 'IBM Plex Mono', monospace;
-  font-weight: 600;
-  font-size: 1rem;
+  font-weight: 700;
+  font-size: 0.92rem;
+  line-height: 1.1;
 }
-.macro-pill .lbl {
-  font-size: 0.68rem;
-  opacity: 0.7;
+.macro-circle .lbl {
+  font-size: 0.6rem;
+  opacity: 0.85;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-top: 2px;
+  letter-spacing: 0.03em;
+  margin-top: 1px;
 }
 
 /* ---------- Meal sections ---------- */
@@ -296,6 +307,16 @@ html, body {
   text-align: center;
 }
 
+.result-section-header {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  padding: 16px 4px 6px;
+}
+.result-section-header:first-child { padding-top: 4px; }
+
 .result-row {
   display: flex;
   align-items: center;
@@ -435,6 +456,7 @@ html, body {
   font-weight: 500;
 }
 .macro-pill .of-goal { font-size: 0.65em; }
+.macro-circle .of-goal { font-size: 0.62em; display: block; }
 .field input {
   width: 100%;
   padding: 11px 12px;
@@ -468,6 +490,11 @@ html, body {
   border-color: var(--forest);
   color: white;
 }
+.chip.chip-typical {
+  border-color: var(--ochre);
+  color: var(--ochre);
+  font-weight: 700;
+}
 
 .preview-card {
   background: var(--paper-raised);
@@ -487,6 +514,9 @@ html, body {
   color: var(--ink-soft);
   margin-top: 4px;
 }
+.preview-card .macros .m-protein { color: var(--protein-color); font-weight: 700; }
+.preview-card .macros .m-fat { color: var(--fat-color); font-weight: 700; }
+.preview-card .macros .m-carbs { color: var(--carb-color); font-weight: 700; }
 
 .primary-btn {
   width: 100%;
@@ -572,9 +602,9 @@ html, body {
   font-weight: 700;
 }
 .cal-day.status-over {
-  background: #F5DFD5;
-  border-color: var(--danger);
-  color: var(--danger);
+  background: #FBE1DE;
+  border-color: #C62828;
+  color: #C62828;
   font-weight: 700;
 }
 .cal-day.is-today {

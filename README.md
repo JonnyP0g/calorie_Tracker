@@ -29,9 +29,16 @@ after first load. No Mac, no Xcode, no App Store, no signing, no expiry.
     brand match.
 
   Local results (MINE + AFCD) show instantly; OFF and USDA are fetched in the
-  background and appended once they arrive, tagged so you know where each result
-  came from. Tapping any online result automatically saves a local copy so it's
+  background and appended once they arrive, grouped under clear section
+  headers (Your foods / Reference database / Open Food Facts / USDA) rather
+  than mixed into one list, and sorted so the closest name matches float to
+  the top. Tapping any online result automatically saves a local copy so it's
   instant and offline next time you search for it.
+- **Typical serving sizes** — foods from Open Food Facts and USDA often come
+  with a real-world serving size (e.g. "1 pie = 175g"), which is used as the
+  default quantity when you log them instead of always starting at 100g. You
+  can also set one yourself when adding a custom food. The matching chip is
+  highlighted "typical" in the quantity screen.
 - **Barcode scanning** — tap "Scan a barcode" in the add-food search sheet, point
   your camera at a product from about 15cm away with decent lighting. The scan box
   is wide and short to match 1D barcodes (EAN/UPC), and uses your phone's native

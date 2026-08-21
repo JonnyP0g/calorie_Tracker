@@ -77,8 +77,22 @@ const Foods = {
       sodiumMg: row.sodiumMg || 0,
       isCustom: true,
       barcode: row.barcode || null,
+      defaultServingG: row.defaultServingG || null,
       source: 'MINE',
     };
+  },
+
+  /** Parses a serving size string like "45 g", "330ml", "1.5 oz" into grams (approximate for ml/oz). */
+  _parseServingGrams(str) {
+    if (!str) return null;
+    const match = String(str).match(/([\d.]+)\s*(g|ml|kg|l|oz)/i);
+    if (!match) return null;
+    const value = parseFloat(match[1]);
+    const unit = match[2].toLowerCase();
+    if (unit === 'g' || unit === 'ml') return Math.round(value);
+    if (unit === 'kg' || unit === 'l') return Math.round(value * 1000);
+    if (unit === 'oz') return Math.round(value * 28.35);
+    return null;
   },
 
   /** Normalizes an Open Food Facts product into the shared Food shape, or null if unusable. */
@@ -95,6 +109,10 @@ const Foods = {
       ? `${name} (${brand})`
       : name;
 
+    const defaultServingG = product.serving_quantity
+      ? Math.round(parseFloat(product.serving_quantity))
+      : this._parseServingGrams(product.serving_size);
+
     return {
       id: `off-${product.code}`,
       name: displayName,
@@ -108,6 +126,7 @@ const Foods = {
       sodiumMg: n['sodium_100g'] ? n['sodium_100g'] * 1000 : 0,
       isCustom: false,
       barcode: product.code || null,
+      defaultServingG: defaultServingG || null,
       source: 'OFF',
     };
   },
@@ -132,6 +151,13 @@ const Foods = {
       ? `${titleCase(rawName)} (${brand})`
       : titleCase(rawName);
 
+    let defaultServingG = null;
+    if (food.servingSize && food.servingSizeUnit) {
+      const unit = String(food.servingSizeUnit).toLowerCase();
+      if (unit === 'g' || unit === 'ml') defaultServingG = Math.round(food.servingSize);
+      else if (unit === 'oz') defaultServingG = Math.round(food.servingSize * 28.35);
+    }
+
     return {
       id: `usda-${food.fdcId}`,
       name,
@@ -144,13 +170,14 @@ const Foods = {
       fibreG: this._usdaNutrient(n, 1079),
       sodiumMg: this._usdaNutrient(n, 1093),
       isCustom: false,
+      defaultServingG,
       source: food.dataType === 'Branded' ? 'USDA' : 'USDA · typical',
     };
   },
 
   async _searchOpenFoodFacts(query) {
     try {
-      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=12`;
+      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15`;
       const res = await fetch(url);
       const data = await res.json();
       return (data.products || [])
@@ -164,9 +191,9 @@ const Foods = {
   async _searchUsda(query) {
     try {
       const key = this.getUsdaApiKey();
-      const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${key}&query=${encodeURIComponent(query)}&dataType=Branded,Survey%20(FNDDS)&pageSize=12`;
+      const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${key}&query=${encodeURIComponent(query)}&dataType=Branded,Survey%20(FNDDS)&pageSize=15`;
       const res = await fetch(url);
-      if (!res.ok) return []; // e.g. DEMO_KEY rate limit hit
+      if (!res.ok) return []; // e.g. rate limit hit
       const data = await res.json();
       return (data.foods || [])
         .map((f) => this._fromUsda(f))
@@ -177,36 +204,68 @@ const Foods = {
   },
 
   /**
-   * Local results (custom + AFCD) return instantly and are always shown
-   * first. External results (OFF + USDA) are fetched in parallel and
-   * appended once they arrive — the caller re-renders as each batch lands.
+   * A name matches a query if every word in the query appears somewhere in
+   * the name, in any order — so "raw chicken" matches "Chicken breast, raw"
+   * as well as "Raw chicken thigh". This gives far better recall than a
+   * single-substring check, especially for the AFCD names which tend to be
+   * written as "Food, descriptor, descriptor".
+   */
+  _matches(name, queryWords) {
+    const n = name.toLowerCase();
+    return queryWords.every((w) => n.includes(w));
+  },
+
+  /**
+   * Sorts matches so the most relevant sit at the top: an exact start-of-name
+   * match beats a match buried in the middle, and shorter names (usually the
+   * more generic, more useful result) beat longer ones when otherwise tied.
+   */
+  _sortByRelevance(items, query) {
+    const q = query.toLowerCase();
+    return items.sort((a, b) => {
+      const an = a.name.toLowerCase();
+      const bn = b.name.toLowerCase();
+      const aStarts = an.startsWith(q) ? 0 : 1;
+      const bStarts = bn.startsWith(q) ? 0 : 1;
+      if (aStarts !== bStarts) return aStarts - bStarts;
+      return an.length - bn.length;
+    });
+  },
+
+  /**
+   * Local results (custom + AFCD) return instantly, grouped separately so
+   * the UI can render them under clear section headers rather than an
+   * interleaved list.
    */
   async searchLocal(query) {
     const q = query.trim().toLowerCase();
-    if (q.length < 2) return [];
+    if (q.length < 2) return { custom: [], afcd: [] };
+    const words = q.split(/\s+/).filter(Boolean);
 
     const [afcd, customs] = await Promise.all([this.loadAfcd(), Store.allCustomFoods()]);
 
-    const customMatches = customs
-      .filter((f) => f.name.toLowerCase().includes(q))
-      .map((f) => this._fromCustom(f));
+    const customMatches = this._sortByRelevance(
+      customs.filter((f) => this._matches(f.name, words)).map((f) => this._fromCustom(f)),
+      q
+    );
 
-    const afcdMatches = afcd
-      .filter((f) => f.name.toLowerCase().includes(q))
-      .slice(0, 40)
-      .map((f) => this._fromAfcd(f));
+    const afcdMatches = this._sortByRelevance(
+      afcd.filter((f) => this._matches(f.name, words)).map((f) => this._fromAfcd(f)),
+      q
+    ).slice(0, 50);
 
-    return [...customMatches, ...afcdMatches];
+    return { custom: customMatches, afcd: afcdMatches };
   },
 
+  /** External results (OFF + USDA), grouped separately, fetched in parallel. */
   async searchExternal(query) {
     const q = query.trim();
-    if (q.length < 2) return [];
+    if (q.length < 2) return { off: [], usda: [] };
     const [off, usda] = await Promise.all([
       this._searchOpenFoodFacts(q),
       this._searchUsda(q),
     ]);
-    return [...off, ...usda];
+    return { off, usda };
   },
 
   async findByBarcode(barcode) {

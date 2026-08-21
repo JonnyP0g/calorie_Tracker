@@ -63,9 +63,9 @@ function renderTotals() {
     ? `${round(totals.kcal)} <span class="of-goal">/ ${round(goals.calories)} kcal</span>`
     : `${round(totals.kcal)} kcal`;
 
-  const macroCell = (label, value, goal) => `
-    <div class="macro-pill">
-      <div class="val">${round(value)}g${goal ? `<span class="of-goal">/${round(goal)}</span>` : ''}</div>
+  const macroCell = (cls, label, value, goal) => `
+    <div class="macro-circle ${cls}">
+      <div class="val">${round(value)}${goal ? `<span class="of-goal">/${round(goal)}</span>` : ''}</div>
       <div class="lbl">${label}</div>
     </div>
   `;
@@ -74,9 +74,9 @@ function renderTotals() {
     <div class="kcal">${kcalLine}</div>
     <div class="kcal-label">Total for the day</div>
     <div class="macro-row">
-      ${macroCell('Protein', totals.protein, goals.protein)}
-      ${macroCell('Fat', totals.fat, goals.fat)}
-      ${macroCell('Carbs', totals.carbs, goals.carbs)}
+      ${macroCell('protein', 'Protein', totals.protein, goals.protein)}
+      ${macroCell('fat', 'Fat', totals.fat, goals.fat)}
+      ${macroCell('carbs', 'Carbs', totals.carbs, goals.carbs)}
     </div>
   `;
 }
@@ -176,33 +176,49 @@ searchInput.addEventListener('input', () => {
   searchDebounce = setTimeout(async () => {
     // Local results (custom + AFCD) are instant — show them right away.
     const local = await Foods.searchLocal(q);
-    renderSearchResults(local, q, { loadingExternal: true });
+    renderSearchGroups(local, {}, q, true);
 
     // Online sources (Open Food Facts + USDA) take longer — append once ready.
     const external = await Foods.searchExternal(q);
-    renderSearchResults([...local, ...external], q, { loadingExternal: false });
+    renderSearchGroups(local, external, q, false);
   }, 250);
 });
 
-function renderSearchResults(results, query, { loadingExternal } = {}) {
-  if (!results.length && !loadingExternal) {
+function renderSearchGroups(local, external, query, loadingExternal) {
+  const groups = [
+    { label: 'Your foods', items: local.custom || [] },
+    { label: 'Reference database (AFCD)', items: local.afcd || [] },
+    { label: 'Open Food Facts', items: external.off || [] },
+    { label: 'USDA', items: external.usda || [] },
+  ].filter((g) => g.items.length);
+
+  if (!groups.length && !loadingExternal) {
     searchResults.innerHTML = `<div class="search-hint">No matches for "${escapeHtml(query)}". Add it as a new food instead.</div>`;
     return;
   }
+
   searchResults.innerHTML = '';
-  for (const food of results) {
-    const row = document.createElement('div');
-    row.className = 'result-row';
-    row.innerHTML = `
-      <div>
-        <div class="rname">${escapeHtml(food.name)}</div>
-        <div class="rmeta">${round(food.calories)} kcal · P${round(food.proteinG)} F${round(food.fatG)} C${round(food.carbsG)} /100g</div>
-      </div>
-      <div class="source-tag source-${(food.source || '').replace(/[^A-Za-z]/g, '')}">${food.source || ''}</div>
-    `;
-    row.addEventListener('click', () => selectSearchResult(food));
-    searchResults.appendChild(row);
+  for (const group of groups) {
+    const header = document.createElement('div');
+    header.className = 'result-section-header';
+    header.textContent = group.label;
+    searchResults.appendChild(header);
+
+    for (const food of group.items) {
+      const row = document.createElement('div');
+      row.className = 'result-row';
+      row.innerHTML = `
+        <div>
+          <div class="rname">${escapeHtml(food.name)}</div>
+          <div class="rmeta">${round(food.calories)} kcal · P${round(food.proteinG)} F${round(food.fatG)} C${round(food.carbsG)} /100g</div>
+        </div>
+        <div class="source-tag source-${(food.source || '').replace(/[^A-Za-z]/g, '')}">${food.source || ''}</div>
+      `;
+      row.addEventListener('click', () => selectSearchResult(food));
+      searchResults.appendChild(row);
+    }
   }
+
   if (loadingExternal) {
     const loadingRow = document.createElement('div');
     loadingRow.className = 'search-hint';
@@ -233,6 +249,7 @@ async function selectSearchResult(food) {
     fibreG: food.fibreG,
     sodiumMg: food.sodiumMg,
     barcode: food.barcode || null,
+    defaultServingG: food.defaultServingG || null,
   });
   openLogSheet({ ...food, id, isCustom: true });
 }
@@ -274,9 +291,24 @@ const confirmLogBtn = $('#confirmLogBtn');
 function openLogSheet(food) {
   state.activeFoodForLog = food;
   logFoodTitle.textContent = food.name;
-  gramsInput.value = '100';
+  gramsInput.value = food.defaultServingG || 100;
+  renderGramChips(food);
   updateLogPreview();
   openSheet(logSheet, logBackdrop);
+}
+
+function renderGramChips(food) {
+  const standard = [50, 100, 150, 200, 250];
+  const chips = food.defaultServingG && !standard.includes(food.defaultServingG)
+    ? [food.defaultServingG, ...standard]
+    : standard;
+
+  gramChips.innerHTML = chips
+    .map((g) => {
+      const isTypical = g === food.defaultServingG;
+      return `<div class="chip${isTypical ? ' chip-typical' : ''}" data-grams="${g}">${g}g${isTypical ? ' · typical' : ''}</div>`;
+    })
+    .join('');
 }
 
 function updateLogPreview() {
@@ -290,7 +322,7 @@ function updateLogPreview() {
   const c = round(food.carbsG * factor);
   logPreview.innerHTML = `
     <div class="kcal">${kcal} kcal</div>
-    <div class="macros">Protein ${p}g · Fat ${f}g · Carbs ${c}g</div>
+    <div class="macros"><span class="m-protein">P ${p}g</span> · <span class="m-fat">F ${f}g</span> · <span class="m-carbs">C ${c}g</span></div>
   `;
   confirmLogBtn.disabled = grams <= 0;
 }
@@ -367,6 +399,7 @@ addFoodForm.addEventListener('submit', async (e) => {
     fibreG: num('fibre'),
     sodiumMg: num('sodium'),
     barcode: (fd.get('barcode') || '').toString().trim() || null,
+    defaultServingG: num('serving') || null,
   };
 
   if (!newFood.name) return;
@@ -471,7 +504,7 @@ function renderCalendarLegend(goalCalories) {
   const legend = $('#calLegendText');
   if (!legend) return;
   legend.textContent = goalCalories
-    ? 'Green = within 100 kcal of goal · blue = well under · orange = over. Tap a day to jump to its log.'
+    ? 'Green = within 100 kcal of goal · blue = well under · red = over. Tap a day to jump to its log.'
     : 'Set a calorie goal in Settings to see colour-coded days. Tap a day to jump to its log.';
 }
 

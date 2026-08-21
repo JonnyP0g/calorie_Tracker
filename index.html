@@ -60,13 +60,7 @@
       <label for="gramsInput">Grams</label>
       <input type="number" inputmode="decimal" id="gramsInput" value="100">
     </div>
-    <div class="chip-row" id="gramChips">
-      <div class="chip" data-grams="50">50g</div>
-      <div class="chip" data-grams="100">100g</div>
-      <div class="chip" data-grams="150">150g</div>
-      <div class="chip" data-grams="200">200g</div>
-      <div class="chip" data-grams="250">250g</div>
-    </div>
+    <div class="chip-row" id="gramChips"></div>
     <div class="preview-card" id="logPreview"></div>
     <button class="primary-btn" id="confirmLogBtn">Add to log</button>
   </div>
@@ -129,6 +123,10 @@
       <div class="field">
         <label for="f_barcode">Barcode (optional)</label>
         <input type="text" inputmode="numeric" id="f_barcode" name="barcode" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="f_serving">Typical serving size (g, optional)</label>
+        <input type="number" inputmode="decimal" id="f_serving" name="serving" placeholder="e.g. 175 for one pie">
       </div>
       <button type="submit" class="primary-btn">Save food</button>
     </form>
