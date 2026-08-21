@@ -21,7 +21,7 @@ const Scanner = {
     const overlay = document.getElementById('scannerOverlay');
     const hint = document.getElementById('scannerHint');
     overlay.classList.add('open');
-    hint.textContent = 'Point your camera at a barcode';
+    hint.textContent = 'Hold steady ~15cm away, good lighting helps';
 
     if (!window.Html5Qrcode) {
       hint.textContent = 'Scanner failed to load. Check your internet connection and try again.';
@@ -31,8 +31,15 @@ const Scanner = {
     this._instance = new Html5Qrcode('scannerReader');
 
     const config = {
-      fps: 10,
-      qrbox: { width: 260, height: 160 },
+      fps: 20,
+      // 1D barcodes (EAN/UPC) are wide and short — a square scan box crops
+      // off the ends of the barcode. A wide, short box matches the shape
+      // of the code itself and detects far more reliably.
+      qrbox: (viewfinderWidth, viewfinderHeight) => {
+        const width = Math.round(viewfinderWidth * 0.85);
+        const height = Math.round(Math.min(viewfinderHeight * 0.35, width * 0.4));
+        return { width, height };
+      },
       formatsToSupport: window.Html5QrcodeSupportedFormats
         ? [
             Html5QrcodeSupportedFormats.EAN_13,
@@ -40,8 +47,14 @@ const Scanner = {
             Html5QrcodeSupportedFormats.UPC_A,
             Html5QrcodeSupportedFormats.UPC_E,
             Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
           ]
         : undefined,
+      // Uses the phone's native barcode reader when available (much better
+      // at 1D barcodes than the JS fallback), silently falls back otherwise.
+      experimentalFeatures: {
+        useBarCodeDetectorIfSupported: true,
+      },
     };
 
     try {

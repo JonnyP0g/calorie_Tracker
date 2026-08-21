@@ -57,13 +57,26 @@ function renderTotals() {
     { kcal: 0, protein: 0, fat: 0, carbs: 0 }
   );
 
+  const goals = Goals.get();
+
+  const kcalLine = goals.calories
+    ? `${round(totals.kcal)} <span class="of-goal">/ ${round(goals.calories)} kcal</span>`
+    : `${round(totals.kcal)} kcal`;
+
+  const macroCell = (label, value, goal) => `
+    <div class="macro-pill">
+      <div class="val">${round(value)}g${goal ? `<span class="of-goal">/${round(goal)}</span>` : ''}</div>
+      <div class="lbl">${label}</div>
+    </div>
+  `;
+
   totalsEl.innerHTML = `
-    <div class="kcal">${round(totals.kcal)} kcal</div>
+    <div class="kcal">${kcalLine}</div>
     <div class="kcal-label">Total for the day</div>
     <div class="macro-row">
-      <div class="macro-pill"><div class="val">${round(totals.protein)}g</div><div class="lbl">Protein</div></div>
-      <div class="macro-pill"><div class="val">${round(totals.fat)}g</div><div class="lbl">Fat</div></div>
-      <div class="macro-pill"><div class="val">${round(totals.carbs)}g</div><div class="lbl">Carbs</div></div>
+      ${macroCell('Protein', totals.protein, goals.protein)}
+      ${macroCell('Fat', totals.fat, goals.fat)}
+      ${macroCell('Carbs', totals.carbs, goals.carbs)}
     </div>
   `;
 }
@@ -409,6 +422,7 @@ async function renderCalendar() {
     totalsByDay[e.dayKey] = (totalsByDay[e.dayKey] || 0) + e.calories * factor;
   }
 
+  const goalCalories = Goals.get().calories;
   const firstOfMonth = new Date(year, month, 1);
   const startWeekday = firstOfMonth.getDay(); // 0 = Sunday
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -425,10 +439,13 @@ async function renderCalendar() {
     const thisDate = new Date(year, month, d);
     const key = dayKey(thisDate);
     const kcal = totalsByDay[key];
+    const status = kcal !== undefined ? calorieStatus(kcal, goalCalories) : null;
 
     const cell = document.createElement('div');
     cell.className = 'cal-day';
-    if (kcal !== undefined) cell.classList.add('has-entries');
+    if (kcal !== undefined) {
+      cell.classList.add(status ? `status-${status}` : 'has-entries');
+    }
     if (isToday(thisDate)) cell.classList.add('is-today');
     if (dayKey(thisDate) === dayKey(state.selectedDay)) cell.classList.add('is-selected');
 
@@ -446,6 +463,16 @@ async function renderCalendar() {
 
     calGrid.appendChild(cell);
   }
+
+  renderCalendarLegend(goalCalories);
+}
+
+function renderCalendarLegend(goalCalories) {
+  const legend = $('#calLegendText');
+  if (!legend) return;
+  legend.textContent = goalCalories
+    ? 'Green = within 100 kcal of goal · blue = well under · orange = over. Tap a day to jump to its log.'
+    : 'Set a calorie goal in Settings to see colour-coded days. Tap a day to jump to its log.';
 }
 
 $('#calPrevMonthBtn').addEventListener('click', () => {
@@ -459,21 +486,63 @@ $('#calNextMonthBtn').addEventListener('click', () => {
 $('#calendarCloseBtn').addEventListener('click', () => closeSheet(calendarSheet, calendarBackdrop));
 calendarBackdrop.addEventListener('click', () => closeSheet(calendarSheet, calendarBackdrop));
 
+/* ---------------- Goals ---------------- */
+
+const GOALS_STORAGE = 'dailyGoals';
+
+const Goals = {
+  get() {
+    try {
+      return JSON.parse(localStorage.getItem(GOALS_STORAGE)) || {};
+    } catch (e) {
+      return {};
+    }
+  },
+  set(goals) {
+    localStorage.setItem(GOALS_STORAGE, JSON.stringify(goals));
+  },
+};
+
+/** under / ontarget / over, or null if no calorie goal is set. */
+function calorieStatus(totalKcal, goalKcal) {
+  if (!goalKcal) return null;
+  const diff = totalKcal - goalKcal;
+  if (diff > 100) return 'over';
+  if (diff < -100) return 'under';
+  return 'ontarget';
+}
+
 /* ---------------- Settings sheet ---------------- */
 
 const settingsSheet = $('#settingsSheet');
 const settingsBackdrop = $('#settingsBackdrop');
 const usdaKeyInput = $('#usdaKeyInput');
+const goalCaloriesInput = $('#goalCalories');
+const goalProteinInput = $('#goalProtein');
+const goalFatInput = $('#goalFat');
+const goalCarbsInput = $('#goalCarbs');
 
 $('#openSettingsBtn').addEventListener('click', () => {
   usdaKeyInput.value = Foods.hasCustomUsdaKey() ? Foods.getUsdaApiKey() : '';
+  const goals = Goals.get();
+  goalCaloriesInput.value = goals.calories || '';
+  goalProteinInput.value = goals.protein || '';
+  goalFatInput.value = goals.fat || '';
+  goalCarbsInput.value = goals.carbs || '';
   openSheet(settingsSheet, settingsBackdrop);
 });
 $('#settingsCloseBtn').addEventListener('click', () => closeSheet(settingsSheet, settingsBackdrop));
 settingsBackdrop.addEventListener('click', () => closeSheet(settingsSheet, settingsBackdrop));
-$('#saveUsdaKeyBtn').addEventListener('click', () => {
+$('#saveSettingsBtn').addEventListener('click', async () => {
   Foods.setUsdaApiKey(usdaKeyInput.value);
+  Goals.set({
+    calories: parseFloat(goalCaloriesInput.value) || null,
+    protein: parseFloat(goalProteinInput.value) || null,
+    fat: parseFloat(goalFatInput.value) || null,
+    carbs: parseFloat(goalCarbsInput.value) || null,
+  });
   closeSheet(settingsSheet, settingsBackdrop);
+  renderTotals();
 });
 
 /* ---------------- Nav ---------------- */

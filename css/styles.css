@@ -422,6 +422,19 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
+
+.section-label {
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+
+.of-goal {
+  font-size: 0.55em;
+  opacity: 0.7;
+  font-weight: 500;
+}
+.macro-pill .of-goal { font-size: 0.65em; }
 .field input {
   width: 100%;
   padding: 11px 12px;
@@ -538,7 +551,7 @@ html, body {
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 0.82rem;
-  border: 1px solid transparent;
+  border: 1.5px solid transparent;
   position: relative;
 }
 .cal-day.empty { cursor: default; }
@@ -546,12 +559,32 @@ html, body {
   background: var(--ochre-soft);
   font-weight: 700;
 }
+.cal-day.status-under {
+  background: #DCE7F0;
+  border-color: #4C7EA8;
+  color: #2C5674;
+  font-weight: 700;
+}
+.cal-day.status-ontarget {
+  background: #DCEEE1;
+  border-color: var(--forest);
+  color: var(--forest-deep);
+  font-weight: 700;
+}
+.cal-day.status-over {
+  background: #F5DFD5;
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 700;
+}
 .cal-day.is-today {
   border-color: var(--forest);
+  border-width: 2px;
 }
 .cal-day.is-selected {
   background: var(--forest);
   color: white;
+  border-color: var(--forest);
 }
 .cal-day .cal-day-num { line-height: 1.1; }
 .cal-day .cal-day-kcal {

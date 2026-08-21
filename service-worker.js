@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calorie-tracker-v5';
+const CACHE_NAME = 'calorie-tracker-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './css/styles.css',
   './js/db.js',
   './js/foods.js',
+  './js/scanner.js',
   './js/app.js',
   './data/foods.json',
   './icons/icon-192.png',
@@ -28,17 +29,36 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-first for the app shell (html/css/js/data) so code changes show up
+// the moment you reload with an internet connection, falling back to the
+// cached copy only when offline. Icons rarely change, so those stay cache-first.
+const CACHE_FIRST_PATTERNS = [/\/icons\//];
+
 self.addEventListener('fetch', (event) => {
-  // Google Fonts and other cross-origin requests: network first, no cache interference.
   if (!event.request.url.startsWith(self.location.origin)) return;
 
+  const isCacheFirst = CACHE_FIRST_PATTERNS.some((re) => re.test(event.request.url));
+
+  if (isCacheFirst) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        return cached || fetch(event.request).then((response) => {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).then((response) => {
+    fetch(event.request)
+      .then((response) => {
         const clone = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         return response;
-      }).catch(() => cached);
-    })
+      })
+      .catch(() => caches.match(event.request))
   );
 });

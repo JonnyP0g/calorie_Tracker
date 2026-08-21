@@ -10,8 +10,13 @@ after first load. No Mac, no Xcode, no App Store, no signing, no expiry.
 - **Daily log** grouped by meal (Breakfast / Lunch / Dinner / Snack), with running
   calorie + macro totals, and arrows to browse other days.
 - **Calendar view** — tap the 📅 icon or the date at the top to see a month grid.
-  Days you've logged are shaded with their calorie total shown; tap any day to jump
-  straight to it.
+  Days you've logged are colour-ringed by how close you landed to your calorie
+  goal (green = within 100 kcal, blue = well under, orange = over), with the
+  day's total shown underneath the date. Tap any day to jump straight to it.
+- **Daily goals** — set targets for calories, protein, fat, and carbs in ⚙️
+  Settings. The daily totals card shows progress against each goal, and the
+  calendar colour-codes every day once a calorie goal is set. Any goal field can
+  be left blank to skip tracking that one.
 - **Search across four sources at once:**
   - **MINE** — foods you've added yourself, always searched first, works offline
   - **AFCD** — the bundled 1,588 raw-ingredient reference database
@@ -28,8 +33,11 @@ after first load. No Mac, no Xcode, no App Store, no signing, no expiry.
   came from. Tapping any online result automatically saves a local copy so it's
   instant and offline next time you search for it.
 - **Barcode scanning** — tap "Scan a barcode" in the add-food search sheet, point
-  your camera at a product. Checks your own saved foods first, then Open Food
-  Facts. Not found → drops you into manual entry with the barcode pre-filled.
+  your camera at a product from about 15cm away with decent lighting. The scan box
+  is wide and short to match 1D barcodes (EAN/UPC), and uses your phone's native
+  barcode reader when available for much more reliable detection. Checks your own
+  saved foods first, then Open Food Facts. Not found → drops you into manual entry
+  with the barcode pre-filled.
 - **Add your own foods** for anything not found anywhere — stored locally in your
   phone's browser storage (IndexedDB).
 - Works offline once installed for everything except brand-new searches against

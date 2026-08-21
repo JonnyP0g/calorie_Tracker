@@ -152,7 +152,7 @@
       <div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
     </div>
     <div class="cal-grid" id="calGrid"></div>
-    <div class="cal-legend">Tap a day to jump to its log. Shaded days have entries logged.</div>
+    <div class="cal-legend" id="calLegendText">Tap a day to jump to its log. Shaded days have entries logged.</div>
   </div>
 </div>
 
@@ -164,8 +164,34 @@
     <button class="close-btn" id="settingsCloseBtn" aria-label="Close">✕</button>
   </div>
   <div class="sheet-body">
+    <div class="section-label">Daily goals</div>
+    <div class="hint-text" style="margin-top:-2px;">
+      Leave any field blank to skip tracking that one. The calendar colours each
+      day by how close you landed to your calorie goal.
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="goalCalories">Calories (kcal)</label>
+        <input type="number" inputmode="decimal" id="goalCalories" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="goalProtein">Protein (g)</label>
+        <input type="number" inputmode="decimal" id="goalProtein" autocomplete="off">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="goalFat">Fat (g)</label>
+        <input type="number" inputmode="decimal" id="goalFat" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="goalCarbs">Carbs (g)</label>
+        <input type="number" inputmode="decimal" id="goalCarbs" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top:20px;">USDA FoodData Central API key</div>
     <div class="field">
-      <label for="usdaKeyInput">USDA FoodData Central API key</label>
       <input type="text" id="usdaKeyInput" autocomplete="off" placeholder="Already set up — override only if you want your own">
     </div>
     <div class="hint-text">
@@ -176,7 +202,7 @@
       <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov/api-key-signup</a>
       and paste it here — it's stored only on this device.
     </div>
-    <button class="primary-btn" id="saveUsdaKeyBtn">Save</button>
+    <button class="primary-btn" id="saveSettingsBtn">Save</button>
   </div>
 </div>
 
