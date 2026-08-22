@@ -415,10 +415,16 @@ html, body {
   width: 100%;
   overflow: hidden;
 }
-#scannerReader video {
+#scannerReader video,
+#scannerReader canvas {
   width: 100% !important;
   height: 100% !important;
   object-fit: cover;
+}
+#scannerReader canvas.drawingBuffer {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
 .scanner-hint {

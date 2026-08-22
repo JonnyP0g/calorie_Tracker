@@ -1,20 +1,18 @@
 /**
- * Barcode scanning + product lookup.
+ * Barcode scanning + product lookup, using Quagga2 (purpose-built for 1D
+ * retail barcodes — EAN/UPC — unlike general QR libraries which handle
+ * these unreliably).
  *
  * Flow when a barcode is decoded:
- *  1. Check customFoods locally first (instant, offline, works for anything
- *     scanned before).
- *  2. If not found, query Open Food Facts (free, no API key, huge product
- *     coverage including most Australian supermarket brands). If found,
- *     save it into customFoods tagged with the barcode so next time it's
- *     an instant local hit.
- *  3. If neither has it, hand back to the caller with `null` so the UI can
- *     fall back to manual entry with the barcode pre-filled.
+ *  1. Check customFoods locally first (instant, offline).
+ *  2. If not found, query Open Food Facts. If found, cache it locally.
+ *  3. If neither has it, hand back null so the UI falls back to manual entry.
  */
 
 const Scanner = {
-  _instance: null,
+  _running: false,
   _onResult: null,
+  _processing: false,
 
   async open(onResult) {
     this._onResult = onResult;
@@ -23,68 +21,60 @@ const Scanner = {
     overlay.classList.add('open');
     hint.textContent = 'Hold steady ~15cm away, good lighting helps';
 
-    if (!window.Html5Qrcode) {
+    if (!window.Quagga) {
       hint.textContent = 'Scanner failed to load. Check your internet connection and try again.';
       return;
     }
 
-    this._instance = new Html5Qrcode('scannerReader');
+    // Let the overlay finish becoming visible before Quagga measures the
+    // container, otherwise it can size itself against a zero-height element.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    const config = {
-      fps: 20,
-      // 1D barcodes (EAN/UPC) are wide and short — a square scan box crops
-      // off the ends of the barcode. A wide, short box matches the shape
-      // of the code itself and detects far more reliably.
-      qrbox: (viewfinderWidth, viewfinderHeight) => {
-        const width = Math.round(viewfinderWidth * 0.85);
-        const height = Math.round(Math.min(viewfinderHeight * 0.35, width * 0.4));
-        return { width, height };
-      },
-      formatsToSupport: window.Html5QrcodeSupportedFormats
-        ? [
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-          ]
-        : undefined,
-      // Uses the phone's native barcode reader when available (much better
-      // at 1D barcodes than the JS fallback), silently falls back otherwise.
-      experimentalFeatures: {
-        useBarCodeDetectorIfSupported: true,
-      },
-    };
+    const target = document.getElementById('scannerReader');
 
-    try {
-      await this._instance.start(
-        { facingMode: 'environment' },
-        config,
-        (decodedText) => this._handleDecoded(decodedText),
-        () => {} // per-frame decode failures are normal, ignore
-      );
-    } catch (err) {
-      hint.textContent = 'Camera access denied or unavailable. You can add the food manually instead.';
-    }
+    Quagga.init(
+      {
+        inputStream: {
+          type: 'LiveStream',
+          target,
+          constraints: { facingMode: 'environment' },
+        },
+        locator: { patchSize: 'medium', halfSample: true },
+        numOfWorkers: 2,
+        frequency: 10,
+        decoder: {
+          readers: ['ean_reader', 'ean_8_reader', 'upc_reader', 'upc_e_reader', 'code_128_reader'],
+        },
+        locate: true,
+      },
+      (err) => {
+        if (err) {
+          hint.textContent = 'Camera access denied or unavailable. You can add the food manually instead.';
+          return;
+        }
+        Quagga.start();
+        this._running = true;
+      }
+    );
+
+    Quagga.onDetected((result) => this._handleDecoded(result.codeResult.code));
   },
 
   async close() {
     const overlay = document.getElementById('scannerOverlay');
     overlay.classList.remove('open');
-    if (this._instance) {
+    if (this._running) {
       try {
-        await this._instance.stop();
-        this._instance.clear();
+        Quagga.offDetected();
+        Quagga.stop();
       } catch (e) {
         // already stopped, ignore
       }
-      this._instance = null;
+      this._running = false;
     }
   },
 
   async _handleDecoded(barcode) {
-    // Prevent multiple fires for the same code while we're processing.
     if (this._processing) return;
     this._processing = true;
 
