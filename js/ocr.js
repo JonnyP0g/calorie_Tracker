@@ -122,16 +122,16 @@ const OCR = {
 
   _parse(text) {
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-    const hasPer100gColumn = /100\s*(g|ml)\b/i.test(text);
+    const hasPer100gColumn = /per\s*100\s*(g|ml)/i.test(text);
     const position = hasPer100gColumn ? 'last' : 'first';
 
     const raw = {
-      energyKj: this._findValue(lines, ['energy'], position),
+      calories: this._findCalories(lines),
       protein: this._findValue(lines, ['protein'], position),
       fat: this._findValue(lines, ['fat, total', 'total fat', 'fat total'], position) ?? this._findValue(lines, ['fat'], position),
       satFat: this._findValue(lines, ['saturated'], position),
       carbs: this._findValue(lines, ['carbohydrate'], position),
-      sugars: this._findValue(lines, ['sugars'], position),
+      sugars: this._findValue(lines, ['sugars', 'sugar'], position),
       fibre: this._findValue(lines, ['fibre', 'fiber'], position),
       sodium: this._findValue(lines, ['sodium'], position),
     };
@@ -151,7 +151,7 @@ const OCR = {
     const scaleIf = (v) => (v == null ? null : Math.round(v * scale * 10) / 10);
 
     return {
-      calories: raw.energyKj ? Math.round((raw.energyKj / 4.184) * scale) : null,
+      calories: raw.calories == null ? null : Math.round(raw.calories * scale),
       protein: scaleIf(raw.protein),
       fat: scaleIf(raw.fat),
       satFat: scaleIf(raw.satFat),
@@ -161,6 +161,37 @@ const OCR = {
       sodium: scaleIf(raw.sodium),
       note,
     };
+  },
+
+  /**
+   * Calories need special handling because labels state energy two
+   * different ways: AU/NZ-style "Energy ...kJ" (needs ÷4.184 to get kcal),
+   * or US/Codex-style "Calories ...kcal" (already kcal, use as-is). Mixing
+   * these up gives wildly wrong numbers, so they're kept as separate cases
+   * rather than one generic keyword search.
+   */
+  _findCalories(lines) {
+    // A direct kcal figure is unambiguous wherever it appears — prefer it.
+    for (const line of lines) {
+      const lower = line.toLowerCase();
+      if (lower.includes('from fat')) continue; // sub-row, not the total
+      if (lower.includes('calories') && lower.includes('kcal')) {
+        const numbers = line.match(/[\d.]+/g);
+        if (numbers && numbers.length) return parseFloat(numbers[0]);
+      }
+    }
+    // Otherwise fall back to a plain "Calories 140" row with no unit shown.
+    for (const line of lines) {
+      const lower = line.toLowerCase();
+      if (lower.includes('from fat')) continue;
+      if (lower.includes('calories')) {
+        const numbers = line.match(/[\d.]+/g);
+        if (numbers && numbers.length) return parseFloat(numbers[0]);
+      }
+    }
+    // AU/NZ-style: "Energy ...kJ", needs conversion to kcal.
+    const kj = this._findValue(lines, ['energy'], 'last');
+    return kj ? kj / 4.184 : null;
   },
 };
 
