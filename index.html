@@ -75,6 +75,8 @@
   </div>
   <div class="sheet-body">
     <form id="addFoodForm">
+      <button type="button" class="scan-btn" id="scanLabelBtn">📷 Scan nutrition label</button>
+      <div class="hint-text" id="ocrHint" style="display:none;">Auto-filled from photo — please check these numbers before saving.</div>
       <div class="field">
         <label for="f_name">Food name</label>
         <input type="text" id="f_name" name="name" required autocomplete="off">
@@ -204,6 +206,18 @@
   </div>
 </div>
 
+<!-- Nutrition label OCR overlay -->
+<div class="scanner-overlay" id="ocrOverlay">
+  <div class="scanner-header">
+    <div class="scanner-title">Scan nutrition label</div>
+    <button class="close-btn" id="ocrCloseBtn" aria-label="Close scanner">✕</button>
+  </div>
+  <video id="ocrVideo" autoplay playsinline muted style="flex:1;width:100%;object-fit:cover;"></video>
+  <canvas id="ocrCanvas" style="display:none;"></canvas>
+  <button class="primary-btn" id="ocrCaptureBtn" style="margin:16px;">Capture</button>
+  <div class="scanner-hint" id="ocrScanHint">Fill the frame with the "Per 100g" column</div>
+</div>
+
 <!-- Barcode scanner overlay -->
 <div class="scanner-overlay" id="scannerOverlay">
   <div class="scanner-header">
@@ -215,9 +229,11 @@
 </div>
 
 <script src="https://unpkg.com/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
+<script src="https://unpkg.com/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="js/db.js"></script>
 <script src="js/foods.js"></script>
 <script src="js/scanner.js"></script>
+<script src="js/ocr.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -373,11 +373,27 @@ const addFoodForm = $('#addFoodForm');
 
 function openAddFoodSheet(prefillBarcode) {
   addFoodForm.reset();
+  $('#ocrHint').style.display = 'none';
   if (prefillBarcode) {
     addFoodForm.querySelector('#f_barcode').value = prefillBarcode;
   }
   openSheet(addFoodSheet, addFoodBackdrop);
 }
+
+$('#scanLabelBtn').addEventListener('click', () => {
+  OCR.open((parsed) => {
+    if (parsed.calories != null) $('#f_calories').value = parsed.calories;
+    if (parsed.protein != null) $('#f_protein').value = parsed.protein;
+    if (parsed.fat != null) $('#f_fat').value = parsed.fat;
+    if (parsed.satFat != null) $('#f_satfat').value = parsed.satFat;
+    if (parsed.carbs != null) $('#f_carbs').value = parsed.carbs;
+    if (parsed.sugars != null) $('#f_sugars').value = parsed.sugars;
+    if (parsed.fibre != null) $('#f_fibre').value = parsed.fibre;
+    if (parsed.sodium != null) $('#f_sodium').value = parsed.sodium;
+    $('#ocrHint').style.display = 'block';
+  });
+});
+$('#ocrCloseBtn').addEventListener('click', () => OCR.close());
 
 $('#addFoodCloseBtn').addEventListener('click', () => closeSheet(addFoodSheet, addFoodBackdrop));
 addFoodBackdrop.addEventListener('click', () => closeSheet(addFoodSheet, addFoodBackdrop));
