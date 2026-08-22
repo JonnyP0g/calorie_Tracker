@@ -382,15 +382,22 @@ function openAddFoodSheet(prefillBarcode) {
 
 $('#scanLabelBtn').addEventListener('click', () => {
   OCR.open((parsed) => {
-    if (parsed.calories != null) $('#f_calories').value = parsed.calories;
-    if (parsed.protein != null) $('#f_protein').value = parsed.protein;
-    if (parsed.fat != null) $('#f_fat').value = parsed.fat;
-    if (parsed.satFat != null) $('#f_satfat').value = parsed.satFat;
-    if (parsed.carbs != null) $('#f_carbs').value = parsed.carbs;
-    if (parsed.sugars != null) $('#f_sugars').value = parsed.sugars;
-    if (parsed.fibre != null) $('#f_fibre').value = parsed.fibre;
-    if (parsed.sodium != null) $('#f_sodium').value = parsed.sodium;
-    $('#ocrHint').style.display = 'block';
+    const fields = { calories: '#f_calories', protein: '#f_protein', fat: '#f_fat', satFat: '#f_satfat', carbs: '#f_carbs', sugars: '#f_sugars', fibre: '#f_fibre', sodium: '#f_sodium' };
+    let anyFound = false;
+    for (const [key, sel] of Object.entries(fields)) {
+      if (parsed[key] != null) {
+        $(sel).value = parsed[key];
+        anyFound = true;
+      }
+    }
+
+    const ocrHint = $('#ocrHint');
+    if (!anyFound) {
+      ocrHint.textContent = "Couldn't read any values from that photo — try again with better lighting, or fill in manually.";
+    } else {
+      ocrHint.textContent = parsed.note || 'Auto-filled from photo — please check these numbers before saving.';
+    }
+    ocrHint.style.display = 'block';
   });
 });
 $('#ocrCloseBtn').addEventListener('click', () => OCR.close());
