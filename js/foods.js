@@ -191,19 +191,33 @@ const Foods = {
   },
 
   /**
-   * Sorts matches so the most relevant sit at the top: an exact start-of-name
-   * match beats a match buried in the middle, and shorter names (usually the
-   * more generic, more useful result) beat longer ones when otherwise tied.
+   * Sorts matches so the simplest, most generic result comes first — e.g.
+   * for "sausage", a plain "Beef Sausage" should outrank "Sausage Roll With
+   * Onion Gravy". Priority order: an exact name match, then whether the
+   * query appears as a whole word (not just a substring) anywhere in the
+   * name, then fewest total words (fewer descriptors = simpler item), then
+   * shortest name as a final tiebreak.
    */
   _sortByRelevance(items, query) {
-    const q = query.toLowerCase();
+    const q = query.toLowerCase().trim();
+    const qEscaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wholeWordRe = new RegExp(`\\b${qEscaped}\\b`);
+
+    const score = (item) => {
+      const n = item.name.toLowerCase();
+      const exact = n === q ? 0 : 1;
+      const wholeWord = wholeWordRe.test(n) ? 0 : 1;
+      const wordCount = n.split(/\s+/).filter(Boolean).length;
+      return [exact, wholeWord, wordCount, n.length];
+    };
+
     return items.sort((a, b) => {
-      const an = a.name.toLowerCase();
-      const bn = b.name.toLowerCase();
-      const aStarts = an.startsWith(q) ? 0 : 1;
-      const bStarts = bn.startsWith(q) ? 0 : 1;
-      if (aStarts !== bStarts) return aStarts - bStarts;
-      return an.length - bn.length;
+      const sa = score(a);
+      const sb = score(b);
+      for (let i = 0; i < sa.length; i++) {
+        if (sa[i] !== sb[i]) return sa[i] - sb[i];
+      }
+      return 0;
     });
   },
 
@@ -225,7 +239,8 @@ const Foods = {
     return { custom: customMatches };
   },
 
-  /** External results (OFF + USDA), grouped separately, fetched in parallel. */
+  /** External results (OFF + USDA), grouped separately, fetched in parallel,
+   * each sorted for simplicity same as local results. */
   async searchExternal(query) {
     const q = query.trim();
     if (q.length < 2) return { off: [], usda: [] };
@@ -233,7 +248,10 @@ const Foods = {
       this._searchOpenFoodFacts(q),
       this._searchUsda(q),
     ]);
-    return { off, usda };
+    return {
+      off: this._sortByRelevance(off, q),
+      usda: this._sortByRelevance(usda, q),
+    };
   },
 
   async findByBarcode(barcode) {

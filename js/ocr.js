@@ -95,6 +95,14 @@ const OCR = {
     }
   },
 
+  /** Strips parenthesized text (unit labels like "(g)") before pulling
+   * numbers out of a line. Needed because OCR frequently misreads "(g)"
+   * as "(9)", which would otherwise get picked up as if it were the
+   * actual data value instead of the unit label it actually is. */
+  _numbersFromLine(line) {
+    return line.replace(/\([^)]*\)/g, ' ').match(/[\d.]+/g);
+  },
+
   /** Finds a number on a line following one of the given keywords.
    * `position` picks which number to use when a line has more than one —
    * 'last' for a two-column (Per Serving / Per 100g) panel, 'first' for a
@@ -103,7 +111,7 @@ const OCR = {
     for (const line of lines) {
       const lower = line.toLowerCase();
       if (keywords.some((k) => lower.includes(k))) {
-        const numbers = line.match(/[\d.]+/g);
+        const numbers = this._numbersFromLine(line);
         if (numbers && numbers.length) {
           return parseFloat(position === 'first' ? numbers[0] : numbers[numbers.length - 1]);
         }
@@ -176,7 +184,7 @@ const OCR = {
       const lower = line.toLowerCase();
       if (lower.includes('from fat')) continue; // sub-row, not the total
       if (lower.includes('calories') && lower.includes('kcal')) {
-        const numbers = line.match(/[\d.]+/g);
+        const numbers = this._numbersFromLine(line);
         if (numbers && numbers.length) return parseFloat(numbers[0]);
       }
     }
@@ -185,7 +193,7 @@ const OCR = {
       const lower = line.toLowerCase();
       if (lower.includes('from fat')) continue;
       if (lower.includes('calories')) {
-        const numbers = line.match(/[\d.]+/g);
+        const numbers = this._numbersFromLine(line);
         if (numbers && numbers.length) return parseFloat(numbers[0]);
       }
     }
