@@ -151,7 +151,7 @@ const Foods = {
 
   async _searchOpenFoodFacts(query) {
     try {
-      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15`;
+      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=25`;
       const res = await fetch(url);
       const data = await res.json();
       return (data.products || [])
@@ -166,7 +166,7 @@ const Foods = {
     try {
       const key = this.getUsdaApiKey();
       const dataTypes = encodeURIComponent('Branded,Survey (FNDDS),SR Legacy,Foundation');
-      const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${key}&query=${encodeURIComponent(query)}&dataType=${dataTypes}&pageSize=20`;
+      const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${key}&query=${encodeURIComponent(query)}&dataType=${dataTypes}&pageSize=25`;
       const res = await fetch(url);
       if (!res.ok) return []; // e.g. rate limit hit
       const data = await res.json();
@@ -202,13 +202,19 @@ const Foods = {
     const q = query.toLowerCase().trim();
     const qEscaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const wholeWordRe = new RegExp(`\\b${qEscaped}\\b`);
+    const words = q.split(/\s+/).filter(Boolean);
 
     const score = (item) => {
       const n = (item && typeof item.name === 'string' ? item.name : '').toLowerCase();
+      // Genuine matches always rank above anything the API returned that
+      // doesn't actually contain the search term in its name (e.g. matched
+      // via ingredients or category text instead) — but those still show,
+      // just at the bottom, rather than being hidden outright.
+      const containsAll = words.every((w) => n.includes(w)) ? 0 : 1;
       const exact = n === q ? 0 : 1;
       const wholeWord = wholeWordRe.test(n) ? 0 : 1;
       const wordCount = n.split(/\s+/).filter(Boolean).length;
-      return [exact, wholeWord, wordCount, n.length];
+      return [containsAll, exact, wholeWord, wordCount, n.length];
     };
 
     return items.sort((a, b) => {
@@ -240,22 +246,21 @@ const Foods = {
   },
 
   /** External results (OFF + USDA), grouped separately, fetched in parallel.
-   * The APIs match against ingredients/category text as well as the name,
-   * which lets genuinely unrelated products slip in (e.g. "tofu" showing up
-   * for a "sausage" search because some product's ingredient list mentions
-   * it) — so results are filtered down to ones whose actual name matches
-   * before being sorted for simplicity. */
+   * Not hard-filtered by name — the APIs sometimes match via ingredients or
+   * category text rather than the product name itself, and filtering those
+   * out entirely risked emptying the list completely. Instead genuine name
+   * matches are ranked to the top by _sortByRelevance, with anything looser
+   * still visible further down rather than hidden. */
   async searchExternal(query) {
     const q = query.trim();
     if (q.length < 2) return { off: [], usda: [] };
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const [off, usda] = await Promise.all([
       this._searchOpenFoodFacts(q),
       this._searchUsda(q),
     ]);
     return {
-      off: this._sortByRelevance(off.filter((f) => this._matches(f.name, words)), q),
-      usda: this._sortByRelevance(usda.filter((f) => this._matches(f.name, words)), q),
+      off: this._sortByRelevance(off, q),
+      usda: this._sortByRelevance(usda, q),
     };
   },
 
