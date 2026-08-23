@@ -239,18 +239,23 @@ const Foods = {
     return { custom: customMatches };
   },
 
-  /** External results (OFF + USDA), grouped separately, fetched in parallel,
-   * each sorted for simplicity same as local results. */
+  /** External results (OFF + USDA), grouped separately, fetched in parallel.
+   * The APIs match against ingredients/category text as well as the name,
+   * which lets genuinely unrelated products slip in (e.g. "tofu" showing up
+   * for a "sausage" search because some product's ingredient list mentions
+   * it) — so results are filtered down to ones whose actual name matches
+   * before being sorted for simplicity. */
   async searchExternal(query) {
     const q = query.trim();
     if (q.length < 2) return { off: [], usda: [] };
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const [off, usda] = await Promise.all([
       this._searchOpenFoodFacts(q),
       this._searchUsda(q),
     ]);
     return {
-      off: this._sortByRelevance(off, q),
-      usda: this._sortByRelevance(usda, q),
+      off: this._sortByRelevance(off.filter((f) => this._matches(f.name, words)), q),
+      usda: this._sortByRelevance(usda.filter((f) => this._matches(f.name, words)), q),
     };
   },
 
