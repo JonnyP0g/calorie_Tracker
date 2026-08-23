@@ -58,7 +58,7 @@
   <div class="sheet-body">
     <div class="field">
       <label for="gramsInput">Grams</label>
-      <input type="number" inputmode="decimal" id="gramsInput" value="100">
+      <input type="number" inputmode="decimal" step="any" id="gramsInput" value="100">
     </div>
     <div class="chip-row" id="gramChips"></div>
     <div class="preview-card" id="logPreview"></div>
@@ -85,50 +85,53 @@
       <div class="field-row">
         <div class="field">
           <label for="f_calories">Calories (kcal)</label>
-          <input type="number" inputmode="decimal" id="f_calories" name="calories" required>
+          <input type="number" inputmode="decimal" step="any" id="f_calories" name="calories" required>
         </div>
         <div class="field">
           <label for="f_protein">Protein (g)</label>
-          <input type="number" inputmode="decimal" id="f_protein" name="protein" required>
+          <input type="number" inputmode="decimal" step="any" id="f_protein" name="protein" required>
         </div>
       </div>
       <div class="field-row">
         <div class="field">
           <label for="f_fat">Fat (g)</label>
-          <input type="number" inputmode="decimal" id="f_fat" name="fat" required>
+          <input type="number" inputmode="decimal" step="any" id="f_fat" name="fat" required>
         </div>
         <div class="field">
           <label for="f_satfat">Sat. fat (g)</label>
-          <input type="number" inputmode="decimal" id="f_satfat" name="satfat">
+          <input type="number" inputmode="decimal" step="any" id="f_satfat" name="satfat">
         </div>
       </div>
       <div class="field-row">
         <div class="field">
           <label for="f_carbs">Carbs (g)</label>
-          <input type="number" inputmode="decimal" id="f_carbs" name="carbs" required>
+          <input type="number" inputmode="decimal" step="any" id="f_carbs" name="carbs" required>
         </div>
         <div class="field">
           <label for="f_sugars">Sugars (g)</label>
-          <input type="number" inputmode="decimal" id="f_sugars" name="sugars">
+          <input type="number" inputmode="decimal" step="any" id="f_sugars" name="sugars">
         </div>
       </div>
       <div class="field-row">
         <div class="field">
           <label for="f_fibre">Fibre (g)</label>
-          <input type="number" inputmode="decimal" id="f_fibre" name="fibre">
+          <input type="number" inputmode="decimal" step="any" id="f_fibre" name="fibre">
         </div>
         <div class="field">
           <label for="f_sodium">Sodium (mg)</label>
-          <input type="number" inputmode="decimal" id="f_sodium" name="sodium">
+          <input type="number" inputmode="decimal" step="any" id="f_sodium" name="sodium">
         </div>
       </div>
       <div class="field">
         <label for="f_barcode">Barcode (optional)</label>
-        <input type="text" inputmode="numeric" id="f_barcode" name="barcode" autocomplete="off">
+        <div class="input-with-button">
+          <input type="text" inputmode="numeric" id="f_barcode" name="barcode" autocomplete="off">
+          <button type="button" class="inline-scan-btn" id="scanBarcodeForFormBtn" aria-label="Scan barcode">📷</button>
+        </div>
       </div>
       <div class="field">
         <label for="f_serving">Typical serving size (g, optional)</label>
-        <input type="number" inputmode="decimal" id="f_serving" name="serving" placeholder="e.g. 175 for one pie">
+        <input type="number" inputmode="decimal" step="any" id="f_serving" name="serving" placeholder="e.g. 175 for one pie">
       </div>
       <button type="submit" class="primary-btn">Save food</button>
     </form>
@@ -172,21 +175,21 @@
     <div class="field-row">
       <div class="field">
         <label for="goalCalories">Calories (kcal)</label>
-        <input type="number" inputmode="decimal" id="goalCalories" autocomplete="off">
+        <input type="number" inputmode="decimal" step="any" id="goalCalories" autocomplete="off">
       </div>
       <div class="field">
         <label for="goalProtein">Protein (g)</label>
-        <input type="number" inputmode="decimal" id="goalProtein" autocomplete="off">
+        <input type="number" inputmode="decimal" step="any" id="goalProtein" autocomplete="off">
       </div>
     </div>
     <div class="field-row">
       <div class="field">
         <label for="goalFat">Fat (g)</label>
-        <input type="number" inputmode="decimal" id="goalFat" autocomplete="off">
+        <input type="number" inputmode="decimal" step="any" id="goalFat" autocomplete="off">
       </div>
       <div class="field">
         <label for="goalCarbs">Carbs (g)</label>
-        <input type="number" inputmode="decimal" id="goalCarbs" autocomplete="off">
+        <input type="number" inputmode="decimal" step="any" id="goalCarbs" autocomplete="off">
       </div>
     </div>
 

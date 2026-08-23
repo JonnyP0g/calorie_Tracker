@@ -254,8 +254,9 @@ async function selectSearchResult(food) {
 }
 
 $('#newFoodBtn').addEventListener('click', () => {
+  const name = searchInput.value.trim();
   closeSheet(searchSheet, searchBackdrop);
-  openAddFoodSheet();
+  openAddFoodSheet({ name });
 });
 
 $('#scanBtn').addEventListener('click', () => {
@@ -270,7 +271,7 @@ async function handleScannedBarcode(barcode) {
   if (food) {
     openLogSheet(food);
   } else {
-    openAddFoodSheet(barcode);
+    openAddFoodSheet({ barcode });
   }
 }
 
@@ -371,14 +372,19 @@ const addFoodSheet = $('#addFoodSheet');
 const addFoodBackdrop = $('#addFoodBackdrop');
 const addFoodForm = $('#addFoodForm');
 
-function openAddFoodSheet(prefillBarcode) {
+function openAddFoodSheet({ barcode, name } = {}) {
   addFoodForm.reset();
   $('#ocrHint').style.display = 'none';
-  if (prefillBarcode) {
-    addFoodForm.querySelector('#f_barcode').value = prefillBarcode;
-  }
+  if (barcode) addFoodForm.querySelector('#f_barcode').value = barcode;
+  if (name) addFoodForm.querySelector('#f_name').value = name;
   openSheet(addFoodSheet, addFoodBackdrop);
 }
+
+$('#scanBarcodeForFormBtn').addEventListener('click', () => {
+  Scanner.open((barcode) => {
+    $('#f_barcode').value = barcode;
+  });
+});
 
 $('#scanLabelBtn').addEventListener('click', () => {
   OCR.open((parsed) => {

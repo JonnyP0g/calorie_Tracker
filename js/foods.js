@@ -204,7 +204,7 @@ const Foods = {
     const wholeWordRe = new RegExp(`\\b${qEscaped}\\b`);
 
     const score = (item) => {
-      const n = item.name.toLowerCase();
+      const n = (item && typeof item.name === 'string' ? item.name : '').toLowerCase();
       const exact = n === q ? 0 : 1;
       const wholeWord = wholeWordRe.test(n) ? 0 : 1;
       const wordCount = n.split(/\s+/).filter(Boolean).length;

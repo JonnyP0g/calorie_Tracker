@@ -476,6 +476,24 @@ html, body {
 .field-row { display: flex; gap: 10px; }
 .field-row .field { flex: 1; }
 
+.input-with-button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.input-with-button input { flex: 1; }
+.inline-scan-btn {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.inline-scan-btn:active { background: var(--ochre-soft); }
+
 .chip-row {
   display: flex;
   gap: 8px;
