@@ -161,7 +161,7 @@ function openSearchSheet(mealType) {
   state.activeMealForSearch = mealType;
   searchMealTitle.textContent = `Add to ${mealType}`;
   searchInput.value = '';
-  searchResults.innerHTML = '<div class="search-hint">Search your own foods or online sources — Open Food Facts and USDA — for anything from raw ingredients to branded and restaurant items.</div>';
+  searchResults.innerHTML = '<div class="search-hint">Search your own foods, 43,000+ common branded foods, or USDA for raw ingredients and typical dishes.</div>';
   openSheet(searchSheet, searchBackdrop);
   setTimeout(() => searchInput.focus(), 150);
 }
@@ -170,7 +170,7 @@ searchInput.addEventListener('input', () => {
   clearTimeout(searchDebounce);
   const q = searchInput.value;
   if (q.trim().length < 2) {
-    searchResults.innerHTML = '<div class="search-hint">Search your own foods or online sources — Open Food Facts and USDA — for anything from raw ingredients to branded and restaurant items.</div>';
+    searchResults.innerHTML = '<div class="search-hint">Search your own foods, 43,000+ common branded foods, or USDA for raw ingredients and typical dishes.</div>';
     return;
   }
   searchDebounce = setTimeout(async () => {
@@ -187,7 +187,7 @@ searchInput.addEventListener('input', () => {
 function renderSearchGroups(local, external, query, loadingExternal) {
   const groups = [
     { label: 'Your foods', items: local.custom || [] },
-    { label: 'Open Food Facts', items: external.off || [] },
+    { label: 'Common foods', items: local.common || [] },
     { label: 'USDA', items: external.usda || [] },
   ].filter((g) => g.items.length);
 
@@ -221,7 +221,7 @@ function renderSearchGroups(local, external, query, loadingExternal) {
   if (loadingExternal) {
     const loadingRow = document.createElement('div');
     loadingRow.className = 'search-hint';
-    loadingRow.textContent = 'Checking Open Food Facts and USDA for more results…';
+    loadingRow.textContent = 'Checking USDA for more results…';
     searchResults.appendChild(loadingRow);
   }
 }
@@ -232,7 +232,7 @@ function renderSearchGroups(local, external, query, loadingExternal) {
 async function selectSearchResult(food) {
   closeSheet(searchSheet, searchBackdrop);
 
-  if (food.isCustom) {
+  if (food.isCustom || food.source === 'COMMON') {
     openLogSheet(food);
     return;
   }

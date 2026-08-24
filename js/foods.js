@@ -1,20 +1,30 @@
 /**
- * Searches the user's own custom foods (IndexedDB, instant, offline) combined
- * with two online sources:
- *  - Open Food Facts (free, no key) — branded/packaged products, strong on AU brands
- *  - USDA FoodData Central (free, needs a personal API key) — Branded, Survey
- *    (FNDDS, generic composite dishes), SR Legacy and Foundation Foods (raw/
- *    generic ingredients — this is what covers the AFCD-style "raw chicken
- *    breast" type of search now that AFCD itself has been removed)
- *
- * External results are normalized into the same Food shape as custom foods
- * so the rest of the app doesn't need to know where a result came from.
+ * Searches three sources:
+ *  - the user's own custom foods (IndexedDB, instant, offline)
+ *  - a bundled "common foods" dataset (43,858 well-documented branded
+ *    products curated from an Open Food Facts export — instant, offline,
+ *    no live API involved). Live OFF text search was tried first but its
+ *    ranking was unreliable for a small personal app, so this curated
+ *    bundle replaces it for search; live OFF is still used for exact
+ *    barcode lookups in scanner.js, which don't have that ranking problem.
+ *  - USDA FoodData Central (free, needs a personal API key) — Branded,
+ *    Survey (FNDDS, generic composite dishes), SR Legacy and Foundation
+ *    Foods (raw/generic ingredients)
  */
 
 const USDA_KEY_STORAGE = 'usdaApiKey';
 const USDA_DEFAULT_KEY = 'fJ2WelEHa7i7dHbqGkaSkrba9y2SfUglI2QYUtLk';
 
 const Foods = {
+  _commonFoods: null,
+
+  async loadCommonFoods() {
+    if (this._commonFoods) return this._commonFoods;
+    const res = await fetch('data/common_foods.json');
+    this._commonFoods = await res.json();
+    return this._commonFoods;
+  },
+
   getUsdaApiKey() {
     return localStorage.getItem(USDA_KEY_STORAGE) || USDA_DEFAULT_KEY;
   },
@@ -50,6 +60,24 @@ const Foods = {
     };
   },
 
+  _fromCommon(row, index) {
+    return {
+      id: `common-${index}`,
+      name: row.name,
+      calories: row.calories,
+      proteinG: row.protein_g,
+      fatG: row.fat_g,
+      satFatG: row.sat_fat_g,
+      carbsG: row.carbs_g,
+      sugarsG: row.sugars_g,
+      fibreG: row.fibre_g,
+      sodiumMg: row.sodium_mg,
+      isCustom: false,
+      defaultServingG: row.default_serving_g || null,
+      source: 'COMMON',
+    };
+  },
+
   /** Parses a serving size string like "45 g", "330ml", "1.5 oz" into grams (approximate for ml/oz). */
   _parseServingGrams(str) {
     if (!str) return null;
@@ -63,7 +91,8 @@ const Foods = {
     return null;
   },
 
-  /** Normalizes an Open Food Facts product into the shared Food shape, or null if unusable. */
+  /** Normalizes an Open Food Facts product into the shared Food shape, or null if unusable.
+   * Only used for exact barcode lookups (scanner.js) — not text search. */
   _fromOpenFoodFacts(product) {
     const n = product.nutriments || {};
     const kcal = n['energy-kcal_100g'] ?? (n['energy_100g'] ? n['energy_100g'] / 4.184 : null);
@@ -149,19 +178,6 @@ const Foods = {
     return 'USDA · raw'; // SR Legacy, Foundation
   },
 
-  async _searchOpenFoodFacts(query) {
-    try {
-      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=25`;
-      const res = await fetch(url);
-      const data = await res.json();
-      return (data.products || [])
-        .map((p) => this._fromOpenFoodFacts(p))
-        .filter(Boolean);
-    } catch (err) {
-      return []; // no internet, or OFF unreachable — fail quietly
-    }
-  },
-
   async _searchUsda(query) {
     try {
       const key = this.getUsdaApiKey();
@@ -182,8 +198,7 @@ const Foods = {
    * A name matches a query if every word in the query appears somewhere in
    * the name, in any order — so "raw chicken" matches "Chicken breast, raw"
    * as well as "Raw chicken thigh". This gives far better recall than a
-   * single-substring check, especially for the AFCD names which tend to be
-   * written as "Food, descriptor, descriptor".
+   * single-substring check.
    */
   _matches(name, queryWords) {
     const n = name.toLowerCase();
@@ -193,10 +208,10 @@ const Foods = {
   /**
    * Sorts matches so the simplest, most generic result comes first — e.g.
    * for "sausage", a plain "Beef Sausage" should outrank "Sausage Roll With
-   * Onion Gravy". Priority order: an exact name match, then whether the
-   * query appears as a whole word (not just a substring) anywhere in the
-   * name, then fewest total words (fewer descriptors = simpler item), then
-   * shortest name as a final tiebreak.
+   * Onion Gravy". Priority order: does the name actually contain the query
+   * (demotes but doesn't hide loose API matches), then an exact name match,
+   * then whether the query appears as a whole word, then fewest total words
+   * (fewer descriptors = simpler item), then shortest name as a tiebreak.
    */
   _sortByRelevance(items, query) {
     const q = query.toLowerCase().trim();
@@ -206,10 +221,6 @@ const Foods = {
 
     const score = (item) => {
       const n = (item && typeof item.name === 'string' ? item.name : '').toLowerCase();
-      // Genuine matches always rank above anything the API returned that
-      // doesn't actually contain the search term in its name (e.g. matched
-      // via ingredients or category text instead) — but those still show,
-      // just at the bottom, rather than being hidden outright.
       const containsAll = words.every((w) => n.includes(w)) ? 0 : 1;
       const exact = n === q ? 0 : 1;
       const wholeWord = wholeWordRe.test(n) ? 0 : 1;
@@ -228,40 +239,42 @@ const Foods = {
   },
 
   /**
-   * Local results (your own custom foods) return instantly and work
-   * offline. Everything else comes from the online sources below.
+   * Local results (your own custom foods + the bundled common-foods dataset)
+   * return instantly and work fully offline.
    */
   async searchLocal(query) {
     const q = query.trim().toLowerCase();
-    if (q.length < 2) return { custom: [] };
+    if (q.length < 2) return { custom: [], common: [] };
     const words = q.split(/\s+/).filter(Boolean);
 
-    const customs = await Store.allCustomFoods();
+    const [customs, common] = await Promise.all([Store.allCustomFoods(), this.loadCommonFoods()]);
+
     const customMatches = this._sortByRelevance(
       customs.filter((f) => this._matches(f.name, words)).map((f) => this._fromCustom(f)),
       q
     );
 
-    return { custom: customMatches };
+    const commonMatches = this._sortByRelevance(
+      common
+        .map((f, i) => ({ f, i }))
+        .filter(({ f }) => this._matches(f.name, words))
+        .map(({ f, i }) => this._fromCommon(f, i)),
+      q
+    ).slice(0, 50);
+
+    return { custom: customMatches, common: commonMatches };
   },
 
-  /** External results (OFF + USDA), grouped separately, fetched in parallel.
-   * Not hard-filtered by name — the APIs sometimes match via ingredients or
-   * category text rather than the product name itself, and filtering those
-   * out entirely risked emptying the list completely. Instead genuine name
-   * matches are ranked to the top by _sortByRelevance, with anything looser
-   * still visible further down rather than hidden. */
+  /** USDA results, fetched live. Not hard-filtered by name — the API
+   * sometimes matches via ingredients or category text rather than the
+   * food name itself, and filtering those out entirely risks emptying the
+   * list completely. Instead genuine name matches are ranked to the top by
+   * _sortByRelevance, with anything looser still visible further down. */
   async searchExternal(query) {
     const q = query.trim();
-    if (q.length < 2) return { off: [], usda: [] };
-    const [off, usda] = await Promise.all([
-      this._searchOpenFoodFacts(q),
-      this._searchUsda(q),
-    ]);
-    return {
-      off: this._sortByRelevance(off, q),
-      usda: this._sortByRelevance(usda, q),
-    };
+    if (q.length < 2) return { usda: [] };
+    const usda = await this._searchUsda(q);
+    return { usda: this._sortByRelevance(usda, q) };
   },
 
   async findByBarcode(barcode) {

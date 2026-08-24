@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calorie-tracker-v18';
+const CACHE_NAME = 'calorie-tracker-v19';
 const ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,9 @@ const ASSETS = [
   './js/db.js',
   './js/foods.js',
   './js/scanner.js',
+  './js/ocr.js',
   './js/app.js',
+  './data/common_foods.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];
@@ -31,7 +33,7 @@ self.addEventListener('activate', (event) => {
 // Network-first for the app shell (html/css/js/data) so code changes show up
 // the moment you reload with an internet connection, falling back to the
 // cached copy only when offline. Icons rarely change, so those stay cache-first.
-const CACHE_FIRST_PATTERNS = [/\/icons\//];
+const CACHE_FIRST_PATTERNS = [/\/icons\//, /\/data\//];
 
 self.addEventListener('fetch', (event) => {
   if (!event.request.url.startsWith(self.location.origin)) return;

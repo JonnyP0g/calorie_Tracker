@@ -16,44 +16,44 @@ home screen, no Mac, no Xcode, no App Store, no signing, no expiry.
   circles for protein/fat/carbs), and the calendar colour-codes every day once a
   calorie goal is set. Any goal field can be left blank to skip tracking that one.
 - **Search across three sources at once:**
-  - **MINE** — foods you've added yourself or picked from a search before,
-    always searched first, works fully offline
-  - **Open Food Facts** — free, no key, strong on branded/packaged products
-    including most Woolworths/Coles items, since it's built from real shoppers
-    scanning real barcodes
+  - **MINE** — foods you've added yourself, always searched first, works fully offline
+  - **Common foods** — 43,858 well-documented branded products, curated from an
+    Open Food Facts export and bundled directly into the app. Instant, fully
+    offline, no live API involved — and since it's pre-curated (deduplicated,
+    filtered to complete/well-documented entries), results are far cleaner than
+    live-querying Open Food Facts turned out to be.
   - **USDA FoodData Central** — free, personal API key built in. Pulls from all
     four of its datasets at once: Branded (packaged products), Survey/FNDDS
     (generic composite dishes — this is where "a typical meat pie is X kcal"
     comes from without needing an exact brand match), and SR Legacy + Foundation
     Foods (raw/generic ingredients — chicken breast, broccoli, rice, etc.)
 
-  Local results (your own foods) show instantly; Open Food Facts and USDA are
-  fetched in the background and appended once they arrive, grouped under clear
-  section headers rather than mixed into one list, and sorted so the closest
-  name matches float to the top. Tapping any online result automatically saves
-  a local copy so it's instant and offline next time you search for it.
+  Your own foods and the common-foods bundle both return instantly since
+  they're local; USDA is fetched live and appended once it arrives. Results
+  are grouped under clear section headers rather than mixed into one list,
+  and sorted so the simplest, most generic match — e.g. plain "Beef Sausage"
+  over "Sausage Roll With Onion Gravy" — floats to the top.
 - **Typical serving sizes** — foods from Open Food Facts and USDA often come
   with a real-world serving size (e.g. "1 pie = 175g"), used as the default
   quantity when you log them instead of always starting at 100g. You can also
   set one yourself when adding a custom food. The matching chip is highlighted
   "typical" in the quantity screen.
 - **Barcode scanning** — tap "Scan a barcode" in the add-food search sheet, point
-  your camera at a product from about 15cm away with decent lighting. The scan box
-  is wide and short to match 1D barcodes (EAN/UPC), and uses your phone's native
-  barcode reader when available for much more reliable detection. Checks your own
-  saved foods first, then Open Food Facts. Not found → drops you into manual entry
-  with the barcode pre-filled.
+  your camera at a product from about 15cm away with decent lighting. Checks your
+  own saved foods first, then does a live Open Food Facts lookup by the exact
+  barcode (this is a precise single-product lookup, unaffected by the search
+  ranking issues that led to replacing OFF's text search with the bundled
+  dataset above). Not found → drops you into manual entry with the barcode
+  pre-filled — also scannable directly with the 📷 button next to that field.
 - **Add your own foods** for anything not found anywhere — stored locally in your
   phone's browser storage (IndexedDB).
 
 ## A note on offline use
 
-Every new search needs an internet connection now (previously the app had a
-bundled offline reference database — that's been removed in favour of much
-broader live search coverage from Open Food Facts and USDA). Anything you've
-searched, logged, or scanned before is cached locally and works fully offline
-from then on — it's only a brand-new search for something you've never looked
-up before that needs signal.
+Your own foods and the 43,858-item common-foods bundle both work fully offline
+since they're stored locally. Only the USDA portion of search needs a live
+connection — if you're offline, MINE and Common foods results still show up
+normally, USDA results just won't.
 
 ## USDA API key
 
@@ -79,7 +79,9 @@ file directly from your PC won't work for "Add to Home Screen"). Easiest free op
 **GitHub Pages**
 1. Create a free GitHub account if you don't have one.
 2. Create a new repository, upload every file in this folder (keep the same structure
-   — `index.html` at the root, `css/`, `js/`, `icons/` as subfolders).
+   — `index.html` at the root, `css/`, `js/`, `data/`, `icons/` as subfolders). Note:
+   `data/common_foods.json` is 8.3MB — GitHub's web upload handles this fine, it just
+   takes a few extra seconds.
 3. In the repo, go to Settings → Pages → set Source to your main branch, root folder.
 4. GitHub gives you a URL like `https://yourname.github.io/calorie-tracker/` —
    that's the address you'll open on your phone.
@@ -111,11 +113,13 @@ version: DevTools → Application → Service Workers → Unregister, then Appli
 ```
 index.html              - app shell, all screens/modals live in one page
 manifest.json            - PWA metadata (name, icons, theme colour)
-service-worker.js        - offline caching (network-first for app code)
+service-worker.js        - offline caching (network-first for app code, cache-first for data/icons)
 css/styles.css           - all styling
 js/db.js                 - IndexedDB layer (custom foods + log entries)
-js/foods.js               - search logic: custom foods + Open Food Facts + USDA
+js/foods.js               - search logic: custom foods + bundled common foods + USDA
 js/scanner.js             - barcode scanning + lookup
+js/ocr.js                 - nutrition label photo OCR
 js/app.js                - UI state, rendering, event handling
+data/common_foods.json    - 43,858 curated branded foods, bundled for instant offline search
 icons/                    - app icons for the home screen
 ```
