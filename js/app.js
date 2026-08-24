@@ -5,6 +5,7 @@ const state = {
   entries: [],
   activeMealForSearch: null,
   activeFoodForLog: null,
+  editingEntryId: null,
 };
 
 const kMealTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
@@ -78,6 +79,50 @@ function renderTotals() {
       ${macroCell('fat', 'Fat', totals.fat, goals.fat)}
       ${macroCell('carbs', 'Carbs', totals.carbs, goals.carbs)}
     </div>
+    ${renderMacroDonut(totals)}
+  `;
+}
+
+/** Small SVG donut showing each macro's share of the day's calories
+ * (protein/carbs = 4 kcal/g, fat = 9 kcal/g). */
+function renderMacroDonut(totals) {
+  const pKcal = totals.protein * 4;
+  const cKcal = totals.carbs * 4;
+  const fKcal = totals.fat * 9;
+  const sum = pKcal + cKcal + fKcal;
+  if (sum <= 0) return '';
+
+  const colors = { protein: 'var(--protein-color)', carbs: 'var(--carb-color)', fat: 'var(--fat-color)' };
+  const segments = [
+    { key: 'protein', label: 'Protein', kcal: pKcal },
+    { key: 'carbs', label: 'Carbs', kcal: cKcal },
+    { key: 'fat', label: 'Fat', kcal: fKcal },
+  ];
+
+  const r = 30;
+  const circumference = 2 * Math.PI * r;
+  let offset = 0;
+  const arcs = segments.map((s) => {
+    const frac = s.kcal / sum;
+    const dash = frac * circumference;
+    const circle = `<circle cx="40" cy="40" r="${r}" fill="none" stroke="${colors[s.key]}" stroke-width="12"
+      stroke-dasharray="${dash} ${circumference - dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 40 40)" />`;
+    offset += dash;
+    return circle;
+  }).join('');
+
+  const legend = segments.map((s) => `
+    <div class="donut-legend-item">
+      <span class="donut-legend-dot" style="background:${colors[s.key]}"></span>
+      ${s.label} ${round((s.kcal / sum) * 100)}%
+    </div>
+  `).join('');
+
+  return `
+    <div class="donut-row">
+      <svg viewBox="0 0 80 80" width="80" height="80">${arcs}</svg>
+      <div class="donut-legend">${legend}</div>
+    </div>
   `;
 }
 
@@ -96,10 +141,13 @@ function renderMeals() {
       <div class="name">${meal}</div>
       <div class="meta">
         ${mealEntries.length ? `<div class="kcal-sum">${round(mealKcal)} kcal</div>` : ''}
+        ${mealEntries.length ? `<button class="menu-btn" aria-label="More options">⋯</button>` : ''}
         <button class="add-btn" aria-label="Add to ${meal}">+</button>
       </div>
     `;
     header.querySelector('.add-btn').addEventListener('click', () => openSearchSheet(meal));
+    const menuBtn = header.querySelector('.menu-btn');
+    if (menuBtn) menuBtn.addEventListener('click', () => openSaveTemplateSheet(meal, mealEntries));
     section.appendChild(header);
 
     for (const entry of mealEntries) {
@@ -116,10 +164,12 @@ function renderMeals() {
           <button class="delete-btn" aria-label="Delete entry">✕</button>
         </div>
       `;
-      row.querySelector('.delete-btn').addEventListener('click', async () => {
+      row.querySelector('.delete-btn').addEventListener('click', async (ev) => {
+        ev.stopPropagation();
         await Store.deleteLogEntry(entry.id);
         await loadEntries();
       });
+      row.addEventListener('click', () => openEditLogSheet(entry));
       section.appendChild(row);
     }
 
@@ -161,16 +211,56 @@ function openSearchSheet(mealType) {
   state.activeMealForSearch = mealType;
   searchMealTitle.textContent = `Add to ${mealType}`;
   searchInput.value = '';
-  searchResults.innerHTML = '<div class="search-hint">Search your own foods, 43,000+ common branded foods, or USDA for raw ingredients and typical dishes.</div>';
+  renderRecentFoods();
   openSheet(searchSheet, searchBackdrop);
   setTimeout(() => searchInput.focus(), 150);
+}
+
+async function renderRecentFoods() {
+  const recent = await Store.getRecentFoods(8);
+  if (!recent.length) {
+    searchResults.innerHTML = '<div class="search-hint">Search your own foods, 43,000+ common branded foods, or USDA for raw ingredients and typical dishes.</div>';
+    return;
+  }
+
+  searchResults.innerHTML = '';
+  const header = document.createElement('div');
+  header.className = 'result-section-header';
+  header.textContent = 'Recent';
+  searchResults.appendChild(header);
+
+  for (const entry of recent) {
+    const row = document.createElement('div');
+    row.className = 'result-row';
+    row.innerHTML = `
+      <div>
+        <div class="rname">${escapeHtml(entry.foodName)}</div>
+        <div class="rmeta">${round(entry.calories)} kcal · P${round(entry.proteinG)} F${round(entry.fatG)} C${round(entry.carbsG)} /100g</div>
+      </div>
+    `;
+    row.addEventListener('click', () => {
+      closeSheet(searchSheet, searchBackdrop);
+      openLogSheet({
+        id: entry.foodId,
+        name: entry.foodName,
+        calories: entry.calories,
+        proteinG: entry.proteinG,
+        fatG: entry.fatG,
+        carbsG: entry.carbsG,
+        satFatG: 0, sugarsG: 0, fibreG: 0, sodiumMg: 0,
+        isCustom: entry.foodIsCustom,
+        defaultServingG: entry.gramsConsumed,
+      });
+    });
+    searchResults.appendChild(row);
+  }
 }
 
 searchInput.addEventListener('input', () => {
   clearTimeout(searchDebounce);
   const q = searchInput.value;
   if (q.trim().length < 2) {
-    searchResults.innerHTML = '<div class="search-hint">Search your own foods, 43,000+ common branded foods, or USDA for raw ingredients and typical dishes.</div>';
+    renderRecentFoods();
     return;
   }
   searchDebounce = setTimeout(async () => {
@@ -288,13 +378,32 @@ const gramChips = $('#gramChips');
 const logPreview = $('#logPreview');
 const confirmLogBtn = $('#confirmLogBtn');
 
-function openLogSheet(food) {
+function openLogSheet(food, opts = {}) {
   state.activeFoodForLog = food;
-  logFoodTitle.textContent = food.name;
-  gramsInput.value = food.defaultServingG || 100;
+  state.editingEntryId = opts.editEntryId || null;
+  logFoodTitle.textContent = state.editingEntryId ? `Edit: ${food.name}` : food.name;
+  gramsInput.value = opts.initialGrams || food.defaultServingG || 100;
   renderGramChips(food);
   updateLogPreview();
+  confirmLogBtn.textContent = state.editingEntryId ? 'Save changes' : 'Add to log';
   openSheet(logSheet, logBackdrop);
+}
+
+/** Opens the log sheet pre-filled with an existing entry's quantity, so
+ * tapping a logged item lets you correct the amount instead of only
+ * being able to delete and re-add it. */
+function openEditLogSheet(entry) {
+  const food = {
+    id: entry.foodId,
+    name: entry.foodName,
+    calories: entry.calories,
+    proteinG: entry.proteinG,
+    fatG: entry.fatG,
+    carbsG: entry.carbsG,
+    satFatG: 0, sugarsG: 0, fibreG: 0, sodiumMg: 0,
+    isCustom: entry.foodIsCustom,
+  };
+  openLogSheet(food, { editEntryId: entry.id, initialGrams: entry.gramsConsumed });
 }
 
 function renderGramChips(food) {
@@ -341,6 +450,14 @@ confirmLogBtn.addEventListener('click', async () => {
   const grams = parseFloat(gramsInput.value) || 0;
   if (!food || grams <= 0) return;
 
+  if (state.editingEntryId) {
+    await Store.updateLogEntryGrams(state.editingEntryId, grams);
+    state.editingEntryId = null;
+    closeSheet(logSheet, logBackdrop);
+    await loadEntries();
+    return;
+  }
+
   const now = new Date();
   const loggedAt = new Date(state.selectedDay);
   loggedAt.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
@@ -363,8 +480,14 @@ confirmLogBtn.addEventListener('click', async () => {
   await loadEntries();
 });
 
-$('#logCloseBtn').addEventListener('click', () => closeSheet(logSheet, logBackdrop));
-logBackdrop.addEventListener('click', () => closeSheet(logSheet, logBackdrop));
+$('#logCloseBtn').addEventListener('click', () => {
+  state.editingEntryId = null;
+  closeSheet(logSheet, logBackdrop);
+});
+logBackdrop.addEventListener('click', () => {
+  state.editingEntryId = null;
+  closeSheet(logSheet, logBackdrop);
+});
 
 /* ---------------- Add custom food sheet ---------------- */
 
@@ -606,6 +729,195 @@ $('#saveSettingsBtn').addEventListener('click', async () => {
   renderTotals();
 });
 
+/* ---------------- Templates ---------------- */
+
+const saveTemplateSheet = $('#saveTemplateSheet');
+const saveTemplateBackdrop = $('#saveTemplateBackdrop');
+const templateNameInput = $('#templateNameInput');
+let pendingTemplateItems = null;
+
+function openSaveTemplateSheet(mealName, mealEntries) {
+  pendingTemplateItems = mealEntries.map((e) => ({
+    foodId: e.foodId,
+    foodIsCustom: e.foodIsCustom,
+    foodName: e.foodName,
+    gramsConsumed: e.gramsConsumed,
+    mealType: e.mealType,
+    calories: e.calories,
+    proteinG: e.proteinG,
+    fatG: e.fatG,
+    carbsG: e.carbsG,
+  }));
+  templateNameInput.value = mealName;
+  openSheet(saveTemplateSheet, saveTemplateBackdrop);
+  setTimeout(() => templateNameInput.focus(), 150);
+}
+
+$('#saveTemplateCloseBtn').addEventListener('click', () => closeSheet(saveTemplateSheet, saveTemplateBackdrop));
+saveTemplateBackdrop.addEventListener('click', () => closeSheet(saveTemplateSheet, saveTemplateBackdrop));
+$('#confirmSaveTemplateBtn').addEventListener('click', async () => {
+  const name = templateNameInput.value.trim();
+  if (!name || !pendingTemplateItems || !pendingTemplateItems.length) return;
+  await Store.addTemplate(name, pendingTemplateItems);
+  pendingTemplateItems = null;
+  closeSheet(saveTemplateSheet, saveTemplateBackdrop);
+});
+
+const templatesSheet = $('#templatesSheet');
+const templatesBackdrop = $('#templatesBackdrop');
+const templatesList = $('#templatesList');
+
+async function openTemplatesSheet() {
+  closeSheet(settingsSheet, settingsBackdrop);
+  await renderTemplatesList();
+  openSheet(templatesSheet, templatesBackdrop);
+}
+
+async function renderTemplatesList() {
+  const templates = await Store.allTemplates();
+  if (!templates.length) {
+    templatesList.innerHTML = '<div class="search-hint">No saved templates yet.</div>';
+    return;
+  }
+  templatesList.innerHTML = '';
+  for (const t of templates) {
+    const totalKcal = t.items.reduce((sum, i) => sum + (i.calories * i.gramsConsumed / 100), 0);
+    const row = document.createElement('div');
+    row.className = 'template-row';
+    row.innerHTML = `
+      <div>
+        <div class="tname">${escapeHtml(t.name)}</div>
+        <div class="tmeta">${t.items.length} item${t.items.length === 1 ? '' : 's'} · ${round(totalKcal)} kcal</div>
+      </div>
+      <div class="tactions">
+        <button class="apply-btn">Add to today</button>
+        <button class="delete-btn">Delete</button>
+      </div>
+    `;
+    row.querySelector('.apply-btn').addEventListener('click', () => applyTemplate(t));
+    row.querySelector('.delete-btn').addEventListener('click', async () => {
+      await Store.deleteTemplate(t.id);
+      renderTemplatesList();
+    });
+    templatesList.appendChild(row);
+  }
+}
+
+async function applyTemplate(template) {
+  const now = new Date();
+  for (const item of template.items) {
+    const loggedAt = new Date(state.selectedDay);
+    loggedAt.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
+    await Store.addLogEntry({
+      foodId: String(item.foodId),
+      foodIsCustom: item.foodIsCustom,
+      foodName: item.foodName,
+      gramsConsumed: item.gramsConsumed,
+      loggedAt: loggedAt.toISOString(),
+      dayKey: dayKey(state.selectedDay),
+      mealType: item.mealType,
+      calories: item.calories,
+      proteinG: item.proteinG,
+      fatG: item.fatG,
+      carbsG: item.carbsG,
+    });
+  }
+  closeSheet(templatesSheet, templatesBackdrop);
+  await loadEntries();
+}
+
+$('#openTemplatesBtn').addEventListener('click', openTemplatesSheet);
+$('#templatesCloseBtn').addEventListener('click', () => closeSheet(templatesSheet, templatesBackdrop));
+templatesBackdrop.addEventListener('click', () => closeSheet(templatesSheet, templatesBackdrop));
+
+/* ---------------- Weight tracking ---------------- */
+
+const weightSheet = $('#weightSheet');
+const weightBackdrop = $('#weightBackdrop');
+const weightInput = $('#weightInput');
+const weightChartContainer = $('#weightChartContainer');
+
+async function openWeightSheet() {
+  closeSheet(settingsSheet, settingsBackdrop);
+  const entries = await Store.getAllWeightEntries();
+  const todayKey = dayKey(new Date());
+  const todayEntry = entries.find((e) => e.dayKey === todayKey);
+  weightInput.value = todayEntry ? todayEntry.weightKg : '';
+  renderWeightChart(entries);
+  openSheet(weightSheet, weightBackdrop);
+}
+
+function renderWeightChart(entries) {
+  if (entries.length < 2) {
+    weightChartContainer.innerHTML = '<div class="weight-empty">Log your weight on at least two different days to see a trend line.</div>';
+    return;
+  }
+
+  const width = 320;
+  const height = 160;
+  const padding = 24;
+  const weights = entries.map((e) => e.weightKg);
+  const min = Math.min(...weights);
+  const max = Math.max(...weights);
+  const range = max - min || 1;
+
+  const points = entries.map((e, i) => {
+    const x = padding + (i / (entries.length - 1)) * (width - padding * 2);
+    const y = height - padding - ((e.weightKg - min) / range) * (height - padding * 2);
+    return `${x},${y}`;
+  });
+
+  const first = entries[0];
+  const last = entries[entries.length - 1];
+  const delta = last.weightKg - first.weightKg;
+  const deltaLabel = `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}kg since ${first.dayKey}`;
+
+  weightChartContainer.innerHTML = `
+    <svg class="weight-chart-svg" viewBox="0 0 ${width} ${height}">
+      <polyline points="${points.join(' ')}" fill="none" stroke="var(--forest)" stroke-width="2.5" />
+      ${points.map((p) => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--forest)" />`).join('')}
+    </svg>
+    <div class="hint-text" style="text-align:center;">${escapeHtml(deltaLabel)} · latest ${last.weightKg}kg</div>
+  `;
+}
+
+$('#openWeightBtn').addEventListener('click', openWeightSheet);
+$('#weightCloseBtn').addEventListener('click', () => closeSheet(weightSheet, weightBackdrop));
+weightBackdrop.addEventListener('click', () => closeSheet(weightSheet, weightBackdrop));
+$('#saveWeightBtn').addEventListener('click', async () => {
+  const kg = parseFloat(weightInput.value);
+  if (!kg || kg <= 0) return;
+  await Store.setWeightForDay(new Date(), kg);
+  const entries = await Store.getAllWeightEntries();
+  renderWeightChart(entries);
+});
+
+/* ---------------- Theme ---------------- */
+
+const THEME_STORAGE = 'themePref';
+
+function applyTheme(pref) {
+  if (pref === 'dark' || pref === 'light') {
+    document.documentElement.dataset.theme = pref;
+  } else {
+    delete document.documentElement.dataset.theme;
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (prefersDark) document.documentElement.dataset.theme = 'dark';
+  }
+}
+
+function initTheme() {
+  const pref = localStorage.getItem(THEME_STORAGE) || 'auto';
+  applyTheme(pref);
+  const themeSelect = $('#themeSelect');
+  if (themeSelect) themeSelect.value = pref;
+}
+
+$('#themeSelect').addEventListener('change', (e) => {
+  localStorage.setItem(THEME_STORAGE, e.target.value);
+  applyTheme(e.target.value);
+});
+
 /* ---------------- Nav ---------------- */
 
 $('#prevDayBtn').addEventListener('click', () => changeDay(-1));
@@ -616,6 +928,7 @@ $('#dayLabelBtn').addEventListener('click', openCalendarSheet);
 /* ---------------- Init ---------------- */
 
 async function init() {
+  initTheme();
   renderDayBar();
   await loadEntries();
 

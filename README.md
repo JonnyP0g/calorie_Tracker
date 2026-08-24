@@ -38,6 +38,20 @@ home screen, no Mac, no Xcode, no App Store, no signing, no expiry.
   quantity when you log them instead of always starting at 100g. You can also
   set one yourself when adding a custom food. The matching chip is highlighted
   "typical" in the quantity screen.
+- **Meal templates** — from a meal's "⋯" menu (once it has entries), save it as a
+  named template. Apply a saved template from ⚙️ Settings → Meal templates to
+  log the whole combo again onto the currently viewed day in one tap.
+- **Recent foods** — opening the add-food search before typing anything shows
+  your 8 most recently logged foods for instant re-adding, remembering the last
+  quantity you used.
+- **Edit a logged entry** — tap any entry in the day's log (not the delete ✕)
+  to adjust its quantity without deleting and re-adding it.
+- **Dark mode** — ⚙️ Settings → Appearance. Matches your device by default, or
+  set Light/Dark explicitly.
+- **Macro ratio chart** — the daily totals card shows a donut breaking down
+  what share of your calories came from protein/fat/carbs, not just the raw grams.
+- **Weight tracking** — ⚙️ Settings → Weight tracking. Log one weight reading
+  per day and see a trend line once you have two or more.
 - **Barcode scanning** — tap "Scan a barcode" in the add-food search sheet, point
   your camera at a product from about 15cm away with decent lighting. Checks your
   own saved foods first, then does a live Open Food Facts lookup by the exact

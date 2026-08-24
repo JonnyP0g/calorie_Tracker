@@ -159,6 +159,54 @@
   </div>
 </div>
 
+<!-- Templates sheet -->
+<div class="sheet-backdrop" id="templatesBackdrop"></div>
+<div class="sheet" id="templatesSheet">
+  <div class="sheet-header">
+    <h2>Meal templates</h2>
+    <button class="close-btn" id="templatesCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="hint-text">Save a meal's entries as a template from its "⋯" menu, then apply it here to log the same combo again in one tap.</div>
+    <div id="templatesList"></div>
+  </div>
+</div>
+
+<!-- Weight tracking sheet -->
+<div class="sheet-backdrop" id="weightBackdrop"></div>
+<div class="sheet" id="weightSheet">
+  <div class="sheet-header">
+    <h2>Weight tracking</h2>
+    <button class="close-btn" id="weightCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field-row" style="align-items:flex-end;">
+      <div class="field" style="flex:2;">
+        <label for="weightInput">Today's weight (kg)</label>
+        <input type="number" inputmode="decimal" step="any" id="weightInput" autocomplete="off">
+      </div>
+      <button type="button" class="primary-btn" id="saveWeightBtn" style="flex:1;margin-bottom:12px;">Save</button>
+    </div>
+    <div id="weightChartContainer"></div>
+  </div>
+</div>
+
+<!-- Save-as-template prompt sheet -->
+<div class="sheet-backdrop" id="saveTemplateBackdrop"></div>
+<div class="sheet" id="saveTemplateSheet">
+  <div class="sheet-header">
+    <h2>Save as template</h2>
+    <button class="close-btn" id="saveTemplateCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label for="templateNameInput">Template name</label>
+      <input type="text" id="templateNameInput" autocomplete="off" placeholder="e.g. Usual breakfast">
+    </div>
+    <button type="button" class="primary-btn" id="confirmSaveTemplateBtn">Save template</button>
+  </div>
+</div>
+
 <!-- Settings sheet -->
 <div class="sheet-backdrop" id="settingsBackdrop"></div>
 <div class="sheet" id="settingsSheet">
@@ -167,7 +215,17 @@
     <button class="close-btn" id="settingsCloseBtn" aria-label="Close">✕</button>
   </div>
   <div class="sheet-body">
-    <div class="section-label">Daily goals</div>
+    <div class="section-label" style="margin-top:20px;">Appearance</div>
+    <div class="field">
+      <label for="themeSelect">Theme</label>
+      <select id="themeSelect" style="width:100%;padding:11px 12px;border-radius:9px;border:1px solid var(--line);font-size:0.95rem;font-family:inherit;background:var(--paper-raised);color:var(--ink);">
+        <option value="auto">Match device</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
+
+    <div class="section-label" style="margin-top:20px;">Daily goals</div>
     <div class="hint-text" style="margin-top:-2px;">
       Leave any field blank to skip tracking that one. The calendar colours each
       day by how close you landed to your calorie goal.
@@ -192,6 +250,10 @@
         <input type="number" inputmode="decimal" step="any" id="goalCarbs" autocomplete="off">
       </div>
     </div>
+
+    <div class="section-label" style="margin-top:20px;">More</div>
+    <button type="button" class="nav-link-btn" id="openTemplatesBtn">📋 Meal templates</button>
+    <button type="button" class="nav-link-btn" id="openWeightBtn">⚖️ Weight tracking</button>
 
     <div class="section-label" style="margin-top:20px;">USDA FoodData Central API key</div>
     <div class="field">
